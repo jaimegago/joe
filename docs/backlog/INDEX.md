@@ -43,7 +43,6 @@ after the move rather than by inspection.
 | [`adapter-inline-secrets`](adapter-inline-secrets.md) | Adapters still read inline secrets: retire the fallback, give webhook_secret a promoted path | open | |
 | [`admin-bootstrap-cli`](admin-bootstrap-cli.md) | Admin bootstrap CLI — open residue | open | next |
 | [`admin-bootstrap-cli-04`](admin-bootstrap-cli-04.md) | The `cfg.Database` override block is written out three times | open | later |
-| [`admin-list-null-arrays`](admin-list-null-arrays.md) | Admin list endpoints serialize an empty list as `null`, and three UI parsers reject it | open | next |
 | [`advertised-dead-tools`](advertised-dead-tools.md) | Advertised-dead tools — tools registered on the loop that no registrable component can serve | open | next |
 | [`agent-identity-doc`](agent-identity-doc.md) | Agent identity and authentication — explanation doc and the implementation it trickles into | open | next |
 | [`agent-tool-reference`](agent-tool-reference.md) | Agent tool reference — every tool the agent loop can call, with its action class | open | |

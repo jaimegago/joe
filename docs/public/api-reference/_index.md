@@ -51,6 +51,12 @@ independently by RBAC and the write floor regardless of read posture — see
 - **Errors** are returned as `{"error": "<code>", "message": "<text>", "details": {…}}`
   with the matching HTTP status; `details` is present only when the handler supplies it.
 - **Timestamps** are RFC 3339 strings.
+- **Lists are never `null`.** Every array-typed field in every JSON body under `/api/`,
+  top-level or nested, on every route, is a JSON array: an empty list is `[]`, never
+  `null`. That includes the endpoints under `/api/v1/auth/` and the payloads of the
+  task-stream events. A field is never dropped to say a list is empty. The exceptions are
+  the few array fields this reference names as optional, such as a step's `tool_calls`
+  and `tool_results`, which are omitted when empty and are never `null` either.
 
 ---
 
@@ -286,7 +292,7 @@ response returned. The route is read-only — it accepts `GET` alone, and readin
 writes nothing, so it never changes what a later read returns.
 
 Response `200`: `{ "session_id": "string", "entries": [ … ], "count": N }`. `entries` is
-always an array; a session that took no such act returns `[]`. Each entry is:
+always an array, per [Conventions](#conventions); a session that took no such act returns `[]`. Each entry is:
 
 ```json
 {
@@ -466,7 +472,7 @@ on the responses to the task's LLM calls, in the order each was first named. Eac
 the provider's own text, carried verbatim — the model version on a Gemini response, the
 `model` of an Anthropic message or of an OpenAI-compatible completion. Joe never fills it
 from its configuration: a response that names no model contributes nothing, and a task
-whose responses named none reports `[]`.
+whose responses named none reports `[]`, per [Conventions](#conventions).
 
 - The values are **not normalised**. A provider may name a model in another form than the
   one requested, such as a dated build behind an alias, so a value that differs from

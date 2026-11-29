@@ -1,9 +1,10 @@
 package auth
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
+
+	"github.com/jaimegago/joe/internal/jsonwire"
 )
 
 // errorBody mirrors internal/api's error envelope ({"error","message"}) so the
@@ -16,7 +17,7 @@ type errorBody struct {
 func writeError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(errorBody{Error: code, Message: message}); err != nil {
+	if err := jsonwire.Encode(w, errorBody{Error: code, Message: message}); err != nil {
 		slog.Error("auth: failed to encode error response", "error", err)
 	}
 }
@@ -24,7 +25,7 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
+	if err := jsonwire.Encode(w, v); err != nil {
 		slog.Error("auth: failed to encode JSON response", "error", err)
 	}
 }
