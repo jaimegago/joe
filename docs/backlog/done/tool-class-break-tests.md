@@ -1,6 +1,5 @@
 Break-tests pinning tool action-class — 58 Read rows are unpinned
-Status: open
-Priority: next
+Status: done — every toolRegistry row (90) is pinned to its class by a literal table asserted equal to the registry, and every tool a production registry advertises is asserted to have an explicit row; each of the six regressions was break-tested; delivered by the joe-pm thread `tool-class-break-tests`, archived 2026-11-29. The body below is preserved as it stood.
 
 Rewritten 2026-08-14 (thread `repo-search-tool-residue`). **The previous body was
 void**: both gaps it named — `detect_doc_drift` and the `publish_doc_update`
