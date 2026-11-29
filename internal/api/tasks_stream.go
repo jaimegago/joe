@@ -12,6 +12,7 @@ import (
 
 	"github.com/jaimegago/joe/internal/agentctx"
 	"github.com/jaimegago/joe/internal/agentloop"
+	"github.com/jaimegago/joe/internal/jsonwire"
 	"github.com/jaimegago/joe/internal/llm"
 	"github.com/jaimegago/joe/internal/rbac"
 	"github.com/jaimegago/joe/internal/uid"
@@ -34,7 +35,7 @@ type sseWriter struct {
 }
 
 func (s *sseWriter) event(event string, data any) error {
-	b, err := json.Marshal(data)
+	b, err := jsonwire.Marshal(data)
 	if err != nil {
 		return err
 	}

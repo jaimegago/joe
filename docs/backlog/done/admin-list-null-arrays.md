@@ -1,6 +1,6 @@
 # Admin list endpoints serialize an empty list as `null`, and three UI parsers reject it
 
-Status: open
+Status: done — fixed on the wire for every route, not only these four: joe's JSON encoder (`internal/jsonwire`) renders an empty list as `[]`, a guard test fails the gate on any response write that bypasses it, empty-store tests pin each route that emitted `null`, and the contract is stated in the API reference's Conventions. No client parser was loosened (`list-fields-never-null`).
 Priority: next
 
 ## The defect
