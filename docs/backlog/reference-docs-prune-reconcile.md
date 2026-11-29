@@ -32,7 +32,7 @@ publishing is its own decision surface (D-0052).
 Both predate D-0113 and reference code that no longer exists, at `file:line` citations that no
 longer resolve:
 
-- [`tool-class-break-tests`](tool-class-break-tests.md) — its Gap 1 and Gap 2 are entirely
+- [`tool-class-break-tests`](done/tool-class-break-tests.md) — its Gap 1 and Gap 2 are entirely
   about `detect_doc_drift` and the `publish_doc_update` family. Both gaps are now moot as
   written; the file needs re-deriving against the surviving tool set rather than editing.
 - [`public-docs-feature-inventory`](done/public-docs-feature-inventory.md) — its MCP roster and
