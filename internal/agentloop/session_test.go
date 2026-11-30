@@ -298,3 +298,66 @@ func TestSessionStatedModels(t *testing.T) {
 		})
 	}
 }
+
+// The thinking count follows the cache counts' rule: it is the session's
+// figure only when every LLM call reported its own, and a reported zero is a
+// number. It is a figure inside the output total and never moves it.
+func TestSessionThinkingTokens(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name   string
+		usages []llm.TokenUsage
+		want   *int
+	}{
+		{name: "no calls", usages: nil},
+		{
+			name:   "every call reports it",
+			usages: []llm.TokenUsage{{OutputTokens: 750, ThinkingTokens: intPtr(700)}, {OutputTokens: 60, ThinkingTokens: intPtr(0)}},
+			want:   intPtr(700),
+		},
+		{name: "reported zero stays zero", usages: []llm.TokenUsage{{OutputTokens: 5, ThinkingTokens: intPtr(0)}}, want: intPtr(0)},
+		{name: "provider gives no breakdown", usages: []llm.TokenUsage{{OutputTokens: 5}}},
+		{
+			name:   "one call unreported makes the total unknown",
+			usages: []llm.TokenUsage{{OutputTokens: 750, ThinkingTokens: intPtr(700)}, {OutputTokens: 5}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := NewSession(nil)
+			wantOutput := 0
+			for _, u := range tt.usages {
+				s.AddTokenUsage(ctx, u)
+				wantOutput += u.OutputTokens
+			}
+			assertCount(t, "ThinkingTokens", s.ThinkingTokens(), tt.want)
+			if s.TotalOutputTokens != wantOutput {
+				t.Errorf("TotalOutputTokens = %d, want %d: thinking is inside output, never added to it", s.TotalOutputTokens, wantOutput)
+			}
+		})
+	}
+}
+
+// The session total — the number the token ceiling reads — is input plus
+// output for every call. A provider's stated total is evidence and is never
+// added in, whether it runs above or below the two counts.
+func TestSessionTotalIsInputPlusOutput(t *testing.T) {
+	ctx := context.Background()
+	s := NewSession(nil)
+	s.ResetRunStats()
+
+	s.AddTokenUsage(ctx, llm.TokenUsage{InputTokens: 1000, OutputTokens: 750, ThinkingTokens: intPtr(700), ProviderTotalTokens: intPtr(1800)})
+	s.AddTokenUsage(ctx, llm.TokenUsage{InputTokens: 200, OutputTokens: 50, ProviderTotalTokens: intPtr(10)})
+	s.AddTokenUsage(ctx, llm.TokenUsage{InputTokens: 30, OutputTokens: 20})
+
+	const want = 1000 + 750 + 200 + 50 + 30 + 20
+	if s.TotalTokens != want {
+		t.Errorf("TotalTokens = %d, want %d (input plus output of every call)", s.TotalTokens, want)
+	}
+	if s.TotalTokens != s.TotalInputTokens+s.TotalOutputTokens {
+		t.Errorf("TotalTokens = %d, want TotalInputTokens + TotalOutputTokens = %d", s.TotalTokens, s.TotalInputTokens+s.TotalOutputTokens)
+	}
+	if s.RunTokens != want {
+		t.Errorf("RunTokens = %d, want %d", s.RunTokens, want)
+	}
+}

@@ -198,10 +198,32 @@ func (i *InstrumentedAdapter) Chat(ctx context.Context, req ChatRequest) (*ChatR
 	safeAddCounter(ctx, i.inputTokenCounter, int64(resp.Usage.InputTokens), attrs...)
 	safeAddCounter(ctx, i.outputTokenCounter, int64(resp.Usage.OutputTokens), attrs...)
 
+	// llm.tokens.total is the provider's own stated total, kept as evidence
+	// beside the two counts every meter is built from. A provider that states
+	// none (Anthropic) shows input plus output there. When a stated total
+	// disagrees with input plus output, the disagreement is logged and
+	// nothing absorbs it: no meter reads the stated total, and a gap is how a
+	// token category Joe does not count yet becomes visible.
+	spanTotal := resp.Usage.Total()
+	if stated, disagrees := resp.Usage.ProviderTotalDisagreement(); resp.Usage.ProviderTotalTokens != nil {
+		spanTotal = stated
+		if disagrees {
+			i.logger.Warn("llm_provider_total_disagreement",
+				"provider", i.provider,
+				"model", i.model,
+				"input_tokens", resp.Usage.InputTokens,
+				"output_tokens", resp.Usage.OutputTokens,
+				"joe_total_tokens", resp.Usage.Total(),
+				"provider_total_tokens", stated,
+				"uncounted_tokens", stated-resp.Usage.Total(),
+			)
+		}
+	}
+
 	span.SetAttributes(
 		attribute.Int("llm.tokens.input", resp.Usage.InputTokens),
 		attribute.Int("llm.tokens.output", resp.Usage.OutputTokens),
-		attribute.Int("llm.tokens.total", resp.Usage.TotalTokens),
+		attribute.Int("llm.tokens.total", spanTotal),
 		attribute.Int("llm.tool_calls.count", len(resp.ToolCalls)),
 		attribute.Int64("llm.duration_ms", duration.Milliseconds()),
 	)

@@ -112,7 +112,7 @@ func TestSessionTokenCeiling_HappyPathUnchanged(t *testing.T) {
 
 	stub := &finalAnswerLLM{
 		response: "final answer",
-		usage:    llm.TokenUsage{InputTokens: 1_000, OutputTokens: 500, TotalTokens: 1_500},
+		usage:    llm.TokenUsage{InputTokens: 1_000, OutputTokens: 500},
 	}
 	auditRepo := &spyAuditRepo{}
 
@@ -205,7 +205,6 @@ func (f *fixedUsageLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatRes
 		Usage: llm.TokenUsage{
 			InputTokens:  f.inputPerCall,
 			OutputTokens: f.outputPerCall,
-			TotalTokens:  f.inputPerCall + f.outputPerCall,
 		},
 	}, nil
 }

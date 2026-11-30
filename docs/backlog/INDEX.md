@@ -51,6 +51,7 @@ after the move rather than by inspection.
 | [`azure-adapter-connect-skeleton`](azure-adapter-connect-skeleton.md) | Backlog — Azure adapter Connect is a skeleton (no SDK client built) | deferred | later |
 | [`azure-credential-provider-and-connect`](azure-credential-provider-and-connect.md) | Backlog — Azure credential provider + Connect implementation (deferred from A003) | deferred from A003 | later |
 | [`build-version-instrumentation`](build-version-instrumentation.md) | Build & version instrumentation — deferred fast-follows | open | later |
+| [`cached-input-pricing`](cached-input-pricing.md) | Cached input is priced at the full input price | open | |
 | [`capability-map`](capability-map.md) | Capability-map Concepts page — deferred follow-ups | open | later |
 | [`captain-write-consolidation`](captain-write-consolidation.md) | Backlog — Consolidate the captain detach/attach write patterns behind one tx-aware seam | deferred | later |
 | [`case-study-kiro-redo`](case-study-kiro-redo.md) | Redo the Kiro case study against current Joe architecture | open | next |
@@ -126,7 +127,7 @@ after the move rather than by inspection.
 | [`skills-governance-hardening`](skills-governance-hardening.md) | Skills governance hardening — admin-gate the HTTP surface, audit lifecycle events, load-time integrity | open | next |
 | [`structural-guard-vacuity`](structural-guard-vacuity.md) | Structural AST guards walk only a handler's direct body — one is already vacuous | open | next |
 | [`synthesis-marker-only-answer`](synthesis-marker-only-answer.md) | The forced-synthesis path can return an empty `answer`: success is judged before the markers are stripped | open | |
-| [`thinking-tokens-unrecorded`](thinking-tokens-unrecorded.md) | Thinking tokens are in neither count Joe records or prices | open | next |
+| [`thinking-tokens-unrecorded`](thinking-tokens-unrecorded.md) | Does the output cap bound thinking, and should Joe set a thinking budget | open | later |
 | [`trim-deadonarrival-component-types`](trim-deadonarrival-component-types.md) | Unregistrable component types — deferred wiring, a Test-control UX bug, and a latent read-promotion residue | open | later |
 | [`turn-code-first-wins-masking`](turn-code-first-wins-masking.md) | Turn-level error_code is first-wins, so an early scope refusal hides a later write denial | open | later |
 | [`turn-kind-duplicate-marker-leak`](turn-kind-duplicate-marker-leak.md) | `SplitTurnKind` strips only the last `TURN-KIND` line, so an earlier copy reaches the operator | open | |

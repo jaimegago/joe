@@ -31,7 +31,7 @@ func permissivePolicy() *safety.SafetyPolicy {
 func TestObserver_NoToolCalls(t *testing.T) {
 	mockLLM := &mockLLM{
 		responses: []*llm.ChatResponse{
-			{Content: "Hello!", Usage: llm.TokenUsage{InputTokens: 5, OutputTokens: 3, TotalTokens: 8}},
+			{Content: "Hello!", Usage: llm.TokenUsage{InputTokens: 5, OutputTokens: 3}},
 		},
 	}
 	registry := tools.NewRegistry()
@@ -73,11 +73,11 @@ func TestObserver_WithToolCalls(t *testing.T) {
 				ToolCalls: []llm.ToolCall{
 					{ID: "tc-1", Name: "echo", Args: map[string]any{"message": "ping"}},
 				},
-				Usage: llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+				Usage: llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 			},
 			{
 				Content: "Done!",
-				Usage:   llm.TokenUsage{InputTokens: 20, OutputTokens: 8, TotalTokens: 28},
+				Usage:   llm.TokenUsage{InputTokens: 20, OutputTokens: 8},
 			},
 		},
 	}

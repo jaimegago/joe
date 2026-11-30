@@ -210,7 +210,7 @@ func (r *RecorderAdapter) Chat(ctx context.Context, req llm.ChatRequest) (*llm.C
 	if err != nil {
 		return nil, err
 	}
-	r.record(ctx, resp.Usage.InputTokens, resp.Usage.OutputTokens)
+	r.record(ctx, resp.Usage)
 	return resp, nil
 }
 
@@ -218,19 +218,24 @@ func (r *RecorderAdapter) Chat(ctx context.Context, req llm.ChatRequest) (*llm.C
 // from the call context (principal, session, task) and from the
 // recorder's construction-time fields (provider, model, currency, fx
 // rate). Errors are logged and swallowed.
-func (r *RecorderAdapter) record(ctx context.Context, inputTokens, outputTokens int) {
+//
+// The cost is input and output times their prices and nothing else. Output
+// already includes thinking (llm.TokenUsage), so the thinking count is stored
+// beside it and never priced a second time.
+func (r *RecorderAdapter) record(ctx context.Context, usage llm.TokenUsage) {
 	row := Row{
-		Principal:    normalizePrincipal(rbac.PrincipalFromContext(ctx)),
-		Model:        r.model,
-		InputTokens:  inputTokens,
-		OutputTokens: outputTokens,
-		Currency:     r.currency,
-		SessionID:    agentctx.SessionID(ctx),
-		TaskID:       agentctx.TaskID(ctx),
+		Principal:      normalizePrincipal(rbac.PrincipalFromContext(ctx)),
+		Model:          r.model,
+		InputTokens:    usage.InputTokens,
+		OutputTokens:   usage.OutputTokens,
+		ThinkingTokens: usage.ThinkingTokens,
+		Currency:       r.currency,
+		SessionID:      agentctx.SessionID(ctx),
+		TaskID:         agentctx.TaskID(ctx),
 	}
 
 	if price, ok := r.costs.Lookup(r.provider, r.model); ok {
-		if cost, valid := EstimateCostNano(price, inputTokens, outputTokens, r.fxRate); valid {
+		if cost, valid := EstimateCostNano(price, usage.InputTokens, usage.OutputTokens, r.fxRate); valid {
 			row.EstimatedCostNano = cost
 		} else {
 			// Cost computation failed (FX rate invalid, source

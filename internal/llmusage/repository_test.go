@@ -123,6 +123,47 @@ func TestSQLRepository_Insert_EmptyToNull(t *testing.T) {
 	}
 }
 
+// TestSQLRepository_Insert_ThinkingTokens — the migration-037 column carries
+// the count when the row has one, a reported zero included, and SQL NULL when
+// it has none. NULL and zero must stay apart: zero is a call that did not
+// think, NULL is a call whose split was not recorded.
+func TestSQLRepository_Insert_ThinkingTokens(t *testing.T) {
+	s := freshStore(t)
+	repo := llmusage.NewRepository(s.DB(), store.DriverSQLite)
+	thinking, zero := 700, 0
+
+	for model, count := range map[string]*int{"reported": &thinking, "zero": &zero, "unreported": nil} {
+		if err := repo.Insert(context.Background(), llmusage.Row{
+			Model:          model,
+			InputTokens:    1000,
+			OutputTokens:   750,
+			ThinkingTokens: count,
+			Currency:       "USD",
+		}); err != nil {
+			t.Fatalf("Insert %s: %v", model, err)
+		}
+	}
+
+	for model, want := range map[string]sql.NullInt64{
+		"reported":   {Int64: 700, Valid: true},
+		"zero":       {Int64: 0, Valid: true},
+		"unreported": {},
+	} {
+		var got sql.NullInt64
+		var outTok int
+		if err := s.DB().QueryRowContext(context.Background(),
+			`SELECT thinking_tokens, output_tokens FROM llm_usage WHERE model = ?`, model).Scan(&got, &outTok); err != nil {
+			t.Fatalf("select %s: %v", model, err)
+		}
+		if got != want {
+			t.Errorf("%s: thinking_tokens = %+v, want %+v", model, got, want)
+		}
+		if outTok != 750 {
+			t.Errorf("%s: output_tokens = %d, want 750 whatever the thinking count", model, outTok)
+		}
+	}
+}
+
 // TestTimestampLayout_LexMatchesChronology asserts the layout produces
 // fixed-width strings whose byte-wise order matches chronological order
 // across whole-second boundaries. With the pre-fix RFC3339Nano layout

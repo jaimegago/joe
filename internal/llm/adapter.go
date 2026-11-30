@@ -186,11 +186,36 @@ type ToolCall struct {
 	ProviderSignature []byte
 }
 
-// TokenUsage tracks token consumption
+// TokenUsage tracks token consumption for one model call.
+//
+// Joe keeps every meter on one basis: input plus output. The recorded cost,
+// the cost-window limits, the task response's counts, the OpenTelemetry
+// counters and the session token ceiling all derive from InputTokens and
+// OutputTokens, and none of them reads the provider's own total. See Total.
 type TokenUsage struct {
-	InputTokens  int
+	// InputTokens is every token billed at the input price.
+	InputTokens int
+	// OutputTokens is every token billed at the output price: the answer and
+	// the model's thinking (reasoning) tokens together, for every provider.
+	// An adapter whose provider reports the two apart adds them here; one
+	// whose provider already reports them as one figure passes it through.
 	OutputTokens int
-	TotalTokens  int
+	// ThinkingTokens is how many of OutputTokens were thinking. It is a
+	// figure INSIDE OutputTokens, never one to add to it.
+	//
+	// It is nil when the provider gives no thinking breakdown and non-nil
+	// (possibly zero) when it does, on the same convention as the cache
+	// counts below: zero says "the provider reported no thinking", nil says
+	// "this response carried no thinking count", and for a model that thinks
+	// a nil count leaves the split unknown, not zero.
+	ThinkingTokens *int
+	// ProviderTotalTokens is the total the provider itself stated for the
+	// call, nil when it stated none. It is evidence, not a meter: nothing
+	// budgets, prices or reports from it. It is kept so a trace can show it
+	// and so a disagreement with Total can be logged — a stated total above
+	// input plus output is how a token category Joe does not count yet
+	// becomes visible.
+	ProviderTotalTokens *int
 	// CacheReadTokens is the number of input tokens served from a provider
 	// prompt cache, and CacheWriteTokens the number written into one. They are
 	// the ONLY observable of cache efficacy — a prefix below the model's
@@ -205,12 +230,28 @@ type TokenUsage struct {
 	// both; Gemini reports reads only; the OpenAI-compatible path reports
 	// neither.
 	//
-	// Neither is added into TotalTokens. Anthropic reports cached input
+	// Neither is added into Total. Anthropic reports cached input
 	// separately from InputTokens and prices it differently (a write premium,
 	// a read discount), so folding them in would silently change what every
 	// existing cost and budget consumer means by a total.
 	CacheReadTokens  *int
 	CacheWriteTokens *int
+}
+
+// Total is Joe's total for the call: input plus output. It is the one basis
+// every meter uses, so the session token ceiling counts exactly the tokens the
+// reported counts and the recorded cost are built from.
+func (u TokenUsage) Total() int {
+	return u.InputTokens + u.OutputTokens
+}
+
+// ProviderTotalDisagreement reports the provider's stated total and whether it
+// differs from Total. It is false when the provider stated no total.
+func (u TokenUsage) ProviderTotalDisagreement() (stated int, disagrees bool) {
+	if u.ProviderTotalTokens == nil {
+		return 0, false
+	}
+	return *u.ProviderTotalTokens, *u.ProviderTotalTokens != u.Total()
 }
 
 // CostNanoUnitsPerUnit is the integer scale used to store LLM call cost in

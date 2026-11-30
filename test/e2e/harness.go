@@ -233,24 +233,31 @@ func (h *JoeTestHarness) GetStatus() (map[string]interface{}, error) {
 	return result, nil
 }
 
+// TaskTokenUsage is a token count on the task response: the turn's
+// total_tokens, and each step's usage. ThinkingTokens is nil when the field is
+// absent from the wire, which is not the same as a reported zero.
+type TaskTokenUsage struct {
+	InputTokens    int  `json:"input_tokens"`
+	OutputTokens   int  `json:"output_tokens"`
+	ThinkingTokens *int `json:"thinking_tokens"`
+}
+
 // TaskResponse is the part of POST /api/v1/tasks's response the e2e tests
 // assert on. It is decoded independently of internal/api, so a change to the
 // wire shape breaks a test rather than following silently.
 type TaskResponse struct {
-	TaskID      string   `json:"task_id"`
-	SessionID   string   `json:"session_id"`
-	Status      string   `json:"status"`
-	Iterations  int      `json:"iterations"`
-	FinalAnswer string   `json:"final_answer"`
-	ToolsUsed   []string `json:"tools_used"`
-	Error       string   `json:"error"`
-	TotalTokens struct {
-		InputTokens  int `json:"input_tokens"`
-		OutputTokens int `json:"output_tokens"`
-	} `json:"total_tokens"`
-	Steps []struct {
+	TaskID      string         `json:"task_id"`
+	SessionID   string         `json:"session_id"`
+	Status      string         `json:"status"`
+	Iterations  int            `json:"iterations"`
+	FinalAnswer string         `json:"final_answer"`
+	ToolsUsed   []string       `json:"tools_used"`
+	Error       string         `json:"error"`
+	TotalTokens TaskTokenUsage `json:"total_tokens"`
+	Steps       []struct {
 		LLMResponse struct {
-			StatedModel string `json:"stated_model"`
+			StatedModel string         `json:"stated_model"`
+			Usage       TaskTokenUsage `json:"usage"`
 		} `json:"llm_response"`
 		ToolResults []struct {
 			Name  string `json:"name"`

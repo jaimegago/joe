@@ -30,12 +30,12 @@ func (a *autoRunLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatRespon
 	if a.calls == 1 {
 		return &llm.ChatResponse{
 			ToolCalls: []llm.ToolCall{{ID: "tc-1", Name: "graph_query", Args: map[string]any{"query": "services"}}},
-			Usage:     llm.TokenUsage{InputTokens: 20, OutputTokens: 10, TotalTokens: 30},
+			Usage:     llm.TokenUsage{InputTokens: 20, OutputTokens: 10},
 		}, nil
 	}
 	return &llm.ChatResponse{
 		Content: "Nothing in the graph for the scope.\nTURN-KIND: answer",
-		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20, TotalTokens: 70},
+		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20},
 	}, nil
 }
 
@@ -265,7 +265,7 @@ func (b *blockingLLM) Chat(ctx context.Context, _ llm.ChatRequest) (*llm.ChatRes
 			return nil, ctx.Err()
 		}
 	}
-	return &llm.ChatResponse{Content: "done", Usage: llm.TokenUsage{TotalTokens: 1}}, nil
+	return &llm.ChatResponse{Content: "done", Usage: llm.TokenUsage{InputTokens: 1}}, nil
 }
 
 func TestAutoRun_SecondTriggerOnLiveScopeIs409(t *testing.T) {

@@ -372,8 +372,11 @@ func TestConvertResponse_WithText(t *testing.T) {
 	if result.Usage.OutputTokens != 5 {
 		t.Errorf("OutputTokens = %d, want 5", result.Usage.OutputTokens)
 	}
-	if result.Usage.TotalTokens != 15 {
-		t.Errorf("TotalTokens = %d, want 15", result.Usage.TotalTokens)
+	if got := result.Usage.Total(); got != 15 {
+		t.Errorf("Total() = %d, want 15", got)
+	}
+	if result.Usage.ProviderTotalTokens != nil {
+		t.Errorf("ProviderTotalTokens = %d, want nil: the Messages API states no total", *result.Usage.ProviderTotalTokens)
 	}
 	if len(result.ToolCalls) != 0 {
 		t.Errorf("Expected no tool calls, got %d", len(result.ToolCalls))
@@ -621,5 +624,63 @@ func TestConvertResponse_StatedModel(t *testing.T) {
 	}
 	if result.StatedModel == DefaultModel {
 		t.Error("StatedModel carries the configured model; it must carry what the response named")
+	}
+}
+
+// output_tokens already includes extended-thinking tokens, so output is the
+// provider's figure unchanged and the thinking count beside it is read from
+// usage.output_tokens_details — a figure inside output, never added to it.
+func TestConvertResponse_ThinkingCountReported(t *testing.T) {
+	os.Setenv("ANTHROPIC_API_KEY", "test-key")
+	defer os.Unsetenv("ANTHROPIC_API_KEY")
+
+	client, _ := NewClient("")
+
+	for _, thinking := range []int{0, 320} {
+		msgJSON := fmt.Sprintf(`{"id":"msg-1","type":"message","role":"assistant","content":[{"type":"text","text":"hi"}],"model":"claude-sonnet","stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":400,"output_tokens_details":{"thinking_tokens":%d}}}`, thinking)
+		var msg anthropic.Message
+		if err := json.Unmarshal([]byte(msgJSON), &msg); err != nil {
+			t.Fatalf("Failed to unmarshal message: %v", err)
+		}
+
+		u := client.convertResponse(&msg).Usage
+		if u.OutputTokens != 400 {
+			t.Errorf("thinking=%d: OutputTokens = %d, want the provider's 400 unchanged", thinking, u.OutputTokens)
+		}
+		if u.ThinkingTokens == nil || *u.ThinkingTokens != thinking {
+			t.Errorf("thinking=%d: ThinkingTokens = %v, want %d", thinking, u.ThinkingTokens, thinking)
+		}
+		if got := u.Total(); got != 410 {
+			t.Errorf("thinking=%d: Total() = %d, want 410 (input plus output)", thinking, got)
+		}
+	}
+}
+
+// A response with no thinking breakdown leaves the count nil — unreported,
+// never a defaulted zero.
+func TestConvertResponse_ThinkingCountUnreported(t *testing.T) {
+	os.Setenv("ANTHROPIC_API_KEY", "test-key")
+	defer os.Unsetenv("ANTHROPIC_API_KEY")
+
+	client, _ := NewClient("")
+
+	for name, usage := range map[string]string{
+		"no details object":       `{"input_tokens":10,"output_tokens":5}`,
+		"details without a count": `{"input_tokens":10,"output_tokens":5,"output_tokens_details":{}}`,
+		"null details":            `{"input_tokens":10,"output_tokens":5,"output_tokens_details":null}`,
+	} {
+		msgJSON := `{"id":"msg-1","type":"message","role":"assistant","content":[{"type":"text","text":"hi"}],"model":"claude-sonnet","stop_reason":"end_turn","usage":` + usage + `}`
+		var msg anthropic.Message
+		if err := json.Unmarshal([]byte(msgJSON), &msg); err != nil {
+			t.Fatalf("Failed to unmarshal message: %v", err)
+		}
+
+		u := client.convertResponse(&msg).Usage
+		if u.ThinkingTokens != nil {
+			t.Errorf("%s: ThinkingTokens = %d, want nil", name, *u.ThinkingTokens)
+		}
+		if u.OutputTokens != 5 {
+			t.Errorf("%s: OutputTokens = %d, want 5", name, u.OutputTokens)
+		}
 	}
 }

@@ -34,6 +34,12 @@ type Session struct {
 	cacheWriteTokens int
 	cacheWriteCalls  int
 
+	// Thinking accounting, on the same every-call rule as the cache counts:
+	// how many of TotalOutputTokens were thinking, known only when every call
+	// reported its own split.
+	thinkingTokens int
+	thinkingCalls  int
+
 	// What the provider said served the session's LLM calls: the distinct
 	// models it named, in the order each was first named, and how many calls
 	// named one. Counted against llmCalls for the same reason the cache
@@ -397,14 +403,16 @@ func (s *Session) AddTokenUsage(ctx context.Context, usage llm.TokenUsage) {
 	// Update per-run stats
 	s.RunInputTokens += usage.InputTokens
 	s.RunOutputTokens += usage.OutputTokens
-	s.RunTokens += usage.TotalTokens
+	s.RunTokens += usage.Total()
 	s.RunLLMCalls++
 
-	// Update total session stats
+	// Update total session stats. The total is input plus output, never the
+	// provider's stated total: the token ceiling reads TotalTokens, and it
+	// must count exactly the tokens the reported counts carry.
 	s.TotalInputTokens += usage.InputTokens
 	s.TotalOutputTokens += usage.OutputTokens
-	s.TotalTokens += usage.TotalTokens
-	s.metrics.RecordSessionTokens(ctx, usage.TotalTokens)
+	s.TotalTokens += usage.Total()
+	s.metrics.RecordSessionTokens(ctx, usage.Total())
 
 	s.llmCalls++
 	if usage.CacheReadTokens != nil {
@@ -415,6 +423,17 @@ func (s *Session) AddTokenUsage(ctx context.Context, usage llm.TokenUsage) {
 		s.cacheWriteTokens += *usage.CacheWriteTokens
 		s.cacheWriteCalls++
 	}
+	if usage.ThinkingTokens != nil {
+		s.thinkingTokens += *usage.ThinkingTokens
+		s.thinkingCalls++
+	}
+}
+
+// ThinkingTokens returns how many of the session's output tokens were
+// thinking, or nil when no LLM call was made or any call did not report the
+// count. It is a figure inside TotalOutputTokens, never one to add to it.
+func (s *Session) ThinkingTokens() *int {
+	return completeCount(s.thinkingTokens, s.thinkingCalls, s.llmCalls)
 }
 
 // CacheReadTokens returns the session's total cache-read tokens, or nil when

@@ -38,7 +38,6 @@ func NewMockLLM() *MockLLM {
 			Usage: llm.TokenUsage{
 				InputTokens:  10,
 				OutputTokens: 20,
-				TotalTokens:  30,
 			},
 		},
 	}
@@ -100,7 +99,6 @@ func (m *MockLLM) SetupScenarioByName(scenario string) {
 			Usage: llm.TokenUsage{
 				InputTokens:  20,
 				OutputTokens: 15,
-				TotalTokens:  35,
 			},
 		}
 
@@ -117,7 +115,6 @@ func (m *MockLLM) SetupScenarioByName(scenario string) {
 			Usage: llm.TokenUsage{
 				InputTokens:  25,
 				OutputTokens: 30,
-				TotalTokens:  55,
 			},
 		}
 

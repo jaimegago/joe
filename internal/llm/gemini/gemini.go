@@ -311,15 +311,27 @@ func (c *Client) convertResponse(resp *genai.GenerateContentResponse) *llm.ChatR
 
 	// Safely extract token usage - UsageMetadata can be nil
 	if resp.UsageMetadata != nil {
+		um := resp.UsageMetadata
 		// Gemini reports cached input (implicit or explicit caching) but has
 		// no count for tokens written into a cache, so CacheWriteTokens stays
 		// nil — unreported, not zero. See llm.TokenUsage.
-		cacheRead := int(resp.UsageMetadata.CachedContentTokenCount)
+		cacheRead := int(um.CachedContentTokenCount)
+		// Gemini reports thinking apart from the answer: CandidatesTokenCount
+		// leaves thoughts out, and the API defines TotalTokenCount as prompt +
+		// tool-use prompt + thoughts + candidates. Both are billed at the
+		// output price, so output is their sum and thinking is the thoughts
+		// count. A response for a model that did not think omits the count,
+		// which reads as a reported zero, like the cache-read count above.
+		thinking := int(um.ThoughtsTokenCount)
+		// ToolUsePromptTokenCount is tool-execution results fed back to the
+		// model as input, counted apart from PromptTokenCount.
+		providerTotal := int(um.TotalTokenCount)
 		result.Usage = llm.TokenUsage{
-			InputTokens:     int(resp.UsageMetadata.PromptTokenCount),
-			OutputTokens:    int(resp.UsageMetadata.CandidatesTokenCount),
-			TotalTokens:     int(resp.UsageMetadata.TotalTokenCount),
-			CacheReadTokens: &cacheRead,
+			InputTokens:         int(um.PromptTokenCount) + int(um.ToolUsePromptTokenCount),
+			OutputTokens:        int(um.CandidatesTokenCount) + thinking,
+			ThinkingTokens:      &thinking,
+			ProviderTotalTokens: &providerTotal,
+			CacheReadTokens:     &cacheRead,
 		}
 	}
 

@@ -105,8 +105,31 @@ make run
 | `llm.requests` | Counter | Number of API requests | provider, model, operation |
 | `llm.errors` | Counter | Number of failed requests | provider, model, operation, api_error_code |
 | `llm.tokens.input` | Counter | Input tokens consumed | provider, model, operation |
-| `llm.tokens.output` | Counter | Output tokens consumed | provider, model, operation |
+| `llm.tokens.output` | Counter | Output tokens consumed, thinking included | provider, model, operation |
 | `llm.request.duration` | Histogram | Request latency in ms | provider, model, operation, error |
+
+### What the token counts mean
+
+Joe keeps every token meter on one basis: **input plus output**.
+
+- **Input** is every token billed at the input price. For Gemini that is the prompt
+  count plus the tool-use prompt count.
+- **Output** is every token billed at the output price: the answer and the model's
+  thinking (reasoning) tokens together. Gemini reports the two apart and Joe adds them.
+  Anthropic's `output_tokens` and an OpenAI-compatible `completion_tokens` already
+  include thinking, and Joe passes them through.
+- **Thinking** is how many of the output tokens were thinking. It is a figure inside
+  output, never added to it. It is absent when the provider gives no breakdown.
+- **Joe's total** is input plus output. The two counters above, the token counts on the
+  task response, the recorded cost, the cost limits and the session token ceiling all
+  derive from those two counts.
+
+The provider's own stated total is evidence, not a meter. It is on the trace span as
+`llm.tokens.total`, and nothing budgets, prices or reports from it. When it disagrees
+with input plus output, Joe logs a warning, `llm_provider_total_disagreement`, carrying
+both totals and the difference (`uncounted_tokens`), and changes no count. A stated
+total above input plus output means the provider counted tokens in a category Joe does
+not count.
 
 ### Example Prometheus Queries
 
@@ -157,6 +180,10 @@ llm.chat
 ├── llm.tool_calls.count: 1
 └── llm.duration_ms: 523
 ```
+
+`llm.tokens.total` is the total the provider stated for the call. A provider that states
+none (Anthropic) shows input plus output there. See
+[What the token counts mean](#what-the-token-counts-mean).
 
 ### Distributed Tracing
 
@@ -280,6 +307,20 @@ internal/
 - Vendor-neutral
 
 ## Cost Tracking
+
+### Recorded usage
+
+Joe writes one `llm_usage` row per LLM call, with the call's `input_tokens`,
+`output_tokens`, `thinking_tokens` and estimated cost. The cost is input tokens and
+output tokens times the model's two prices. The output price covers every output token,
+thinking included, so thinking is never priced on its own.
+
+`thinking_tokens` is a count inside `output_tokens`. It is NULL when the provider gave no
+thinking breakdown for the call. **NULL means not recorded; for a thinking model, the
+row's `output_tokens` may leave thinking out.** NULL never means zero: a row with a
+recorded `0` is a call that did not think.
+
+### Estimating from metrics
 
 Use token metrics to estimate API costs:
 

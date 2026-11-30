@@ -32,12 +32,12 @@ func (a *autoRunPassLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatRe
 	if a.calls == 1 {
 		return &llm.ChatResponse{
 			ToolCalls: []llm.ToolCall{{ID: "tc-1", Name: "k8s_get", Args: map[string]any{"component_id": "local-k8s", "resource": "pods"}}},
-			Usage:     llm.TokenUsage{InputTokens: 20, OutputTokens: 10, TotalTokens: 30},
+			Usage:     llm.TokenUsage{InputTokens: 20, OutputTokens: 10},
 		}, nil
 	}
 	return &llm.ChatResponse{
 		Content: "Pass complete.\nTURN-KIND: answer",
-		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20, TotalTokens: 70},
+		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20},
 	}, nil
 }
 

@@ -1,10 +1,12 @@
 package llm
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -44,7 +46,6 @@ func TestInstrumentedAdapter_Chat_Success(t *testing.T) {
 		Usage: TokenUsage{
 			InputTokens:  10,
 			OutputTokens: 20,
-			TotalTokens:  30,
 		},
 	}
 
@@ -118,7 +119,6 @@ func TestInstrumentedAdapter_MultipleCalls(t *testing.T) {
 		Usage: TokenUsage{
 			InputTokens:  5,
 			OutputTokens: 10,
-			TotalTokens:  15,
 		},
 	}
 
@@ -206,5 +206,58 @@ func TestNewInstrumentedAdapter_WithLogger(t *testing.T) {
 	}
 	if instrumented.model != "test-model" {
 		t.Errorf("model = %q, want %q", instrumented.model, "test-model")
+	}
+}
+
+// A provider's stated total that disagrees with input plus output is logged
+// with the gap. One that agrees, and a provider that states none, log nothing.
+// In every case the adapter's own total stays input plus output.
+func TestInstrumentedAdapter_ProviderTotalDisagreement(t *testing.T) {
+	total := func(n int) *int { return &n }
+	tests := []struct {
+		name     string
+		usage    TokenUsage
+		wantLogs []string
+	}{
+		{
+			name:     "stated total above input plus output",
+			usage:    TokenUsage{InputTokens: 100, OutputTokens: 40, ProviderTotalTokens: total(190)},
+			wantLogs: []string{"llm_provider_total_disagreement", "joe_total_tokens=140", "provider_total_tokens=190", "uncounted_tokens=50", "provider=test-provider", "model=test-model"},
+		},
+		{
+			name:     "stated total below input plus output",
+			usage:    TokenUsage{InputTokens: 100, OutputTokens: 40, ProviderTotalTokens: total(120)},
+			wantLogs: []string{"llm_provider_total_disagreement", "uncounted_tokens=-20"},
+		},
+		{name: "stated total agrees", usage: TokenUsage{InputTokens: 100, OutputTokens: 40, ProviderTotalTokens: total(140)}},
+		{name: "no stated total", usage: TokenUsage{InputTokens: 100, OutputTokens: 40}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&logs, nil))
+			mock := &mockLLMForInstrumentation{response: &ChatResponse{Content: "ok", Usage: tt.usage}}
+			instrumented := NewInstrumentedAdapter(mock, logger, "test-provider", "test-model")
+
+			resp, err := instrumented.Chat(context.Background(), ChatRequest{})
+			if err != nil {
+				t.Fatalf("Chat: %v", err)
+			}
+			if got := resp.Usage.Total(); got != 140 {
+				t.Errorf("Total() = %d, want 140: the stated total must not be absorbed", got)
+			}
+			if stats := instrumented.GetStats(); stats.TotalTokens != 140 {
+				t.Errorf("stats total = %d, want 140", stats.TotalTokens)
+			}
+			out := logs.String()
+			if len(tt.wantLogs) == 0 && strings.Contains(out, "llm_provider_total_disagreement") {
+				t.Errorf("logged a disagreement where there is none: %s", out)
+			}
+			for _, want := range tt.wantLogs {
+				if !strings.Contains(out, want) {
+					t.Errorf("log does not carry %q: %s", want, out)
+				}
+			}
+		})
 	}
 }

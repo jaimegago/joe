@@ -226,14 +226,17 @@ func (c *Client) convertResponse(response *anthropic.Message) *llm.ChatResponse 
 		// response. It is not c.model: see llm.ChatResponse.StatedModel.
 		StatedModel: string(response.Model),
 		Usage: llm.TokenUsage{
-			InputTokens:  int(response.Usage.InputTokens),
-			OutputTokens: int(response.Usage.OutputTokens),
-			TotalTokens:  int(response.Usage.InputTokens + response.Usage.OutputTokens),
-			// The only observable of cache efficacy. Anthropic reports these
-			// separately from InputTokens, so they are not folded into
-			// TotalTokens — see llm.TokenUsage. A read of zero on a repeat
-			// turn means the cache did not engage, which a byte-equality
-			// argument alone cannot detect.
+			InputTokens: int(response.Usage.InputTokens),
+			// output_tokens is the billed output total and already includes
+			// extended-thinking tokens, so nothing is added to it.
+			OutputTokens:   int(response.Usage.OutputTokens),
+			ThinkingTokens: thinkingTokens(response.Usage),
+			// The Messages API states no total, so ProviderTotalTokens stays
+			// nil. The only observable of cache efficacy follows. Anthropic
+			// reports these separately from InputTokens, so they are not
+			// folded into the total — see llm.TokenUsage. A read of zero on a
+			// repeat turn means the cache did not engage, which a
+			// byte-equality argument alone cannot detect.
 			CacheReadTokens:  &cacheRead,
 			CacheWriteTokens: &cacheWrite,
 		},
@@ -332,4 +335,24 @@ func isContextOverflowMessage(msg string) bool {
 	return strings.Contains(m, "prompt is too long") ||
 		strings.Contains(m, "exceed context limit") ||
 		strings.Contains(m, "exceeds context limit")
+}
+
+// thinkingTokens reads usage.output_tokens_details.thinking_tokens, the
+// Messages API's count of how many of output_tokens were thinking. It returns
+// nil when the response carries no such count. The pinned SDK has no typed
+// field for it, so it is read from the usage object's unmodelled fields. The
+// SDK marks every unmodelled field as not valid, so presence is read off the
+// raw value: absent and JSON null both yield no count.
+func thinkingTokens(usage anthropic.Usage) *int {
+	field, ok := usage.JSON.ExtraFields["output_tokens_details"]
+	if !ok || field.Raw() == "" {
+		return nil
+	}
+	var details struct {
+		ThinkingTokens *int `json:"thinking_tokens"`
+	}
+	if err := json.Unmarshal([]byte(field.Raw()), &details); err != nil {
+		return nil
+	}
+	return details.ThinkingTokens
 }

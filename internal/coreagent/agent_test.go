@@ -20,7 +20,7 @@ type mockLLMAdapter struct{}
 func (m *mockLLMAdapter) Chat(ctx context.Context, req llm.ChatRequest) (*llm.ChatResponse, error) {
 	return &llm.ChatResponse{
 		Content: "Mock response",
-		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 	}, nil
 }
 

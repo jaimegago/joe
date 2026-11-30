@@ -14,7 +14,10 @@ package agentloop
 //
 // Reasoning. The ceiling counts the sum of input AND output tokens
 // accumulated across an ENTIRE session (every Chat call's Usage added
-// together, the same number Session.TotalTokens carries). 10,000,000
+// together, the same number Session.TotalTokens carries). That holds for
+// every adapter: the session total is computed from each call's input and
+// output counts, output includes thinking, and a provider's own stated
+// total is never added in (llm.TokenUsage.Total). 10,000,000
 // tokens is roughly two orders of magnitude beyond a busy legitimate
 // multi-turn agentic session — even fifty turns each carrying a 200k
 // context input only sums to ~10M, and real sessions almost never stack

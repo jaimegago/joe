@@ -85,6 +85,14 @@ func (r ChatRequest) IsToolIntentProbe() bool {
 	return last.Role == "user" && last.Text() == prompts.UnfulfilledToolIntentProbe
 }
 
+// IsSessionTitle reports whether this is the call joe makes, outside any task,
+// to name a new session from its first message. It is keyed on the title
+// prompt joe sends (prompts.ChatTitleSystem), so a script or a test can tell a
+// task's own calls from it, and follows the prompt if its wording changes.
+func (r ChatRequest) IsSessionTitle() bool {
+	return strings.Contains(r.SystemText(), prompts.ChatTitleSystem)
+}
+
 // SystemText returns the concatenated content of the request's system
 // messages.
 func (r ChatRequest) SystemText() string {
@@ -129,9 +137,16 @@ type ToolCall struct {
 
 // Usage is the token usage a Reply reports, so a test can drive joe's token
 // accounting — a ceiling, a cost limit — from the responder.
+//
+// ReasoningTokens is the Chat Completions reasoning count: how many of
+// CompletionTokens were reasoning, reported as
+// completion_tokens_details.reasoning_tokens. It is a figure inside
+// CompletionTokens, as on the wire. Nil reports no breakdown at all — the
+// details object is left out — and a pointer to zero reports a zero.
 type Usage struct {
 	PromptTokens     int
 	CompletionTokens int
+	ReasoningTokens  *int
 }
 
 // Reply is what the responder answers to one chat/completions call.
@@ -326,6 +341,14 @@ func encodeReply(call int, reply Reply) ([]byte, error) {
 		w.Function.Arguments = string(args)
 		toolCalls = append(toolCalls, w)
 	}
+	usage := map[string]any{
+		"prompt_tokens":     reply.Usage.PromptTokens,
+		"completion_tokens": reply.Usage.CompletionTokens,
+		"total_tokens":      reply.Usage.PromptTokens + reply.Usage.CompletionTokens,
+	}
+	if reply.Usage.ReasoningTokens != nil {
+		usage["completion_tokens_details"] = map[string]int{"reasoning_tokens": *reply.Usage.ReasoningTokens}
+	}
 	resp := map[string]any{
 		"id":    fmt.Sprintf("e2e-%d", call),
 		"model": ResponderStatedModel,
@@ -337,11 +360,7 @@ func encodeReply(call int, reply Reply) ([]byte, error) {
 				"tool_calls": toolCalls,
 			},
 		}},
-		"usage": map[string]int{
-			"prompt_tokens":     reply.Usage.PromptTokens,
-			"completion_tokens": reply.Usage.CompletionTokens,
-			"total_tokens":      reply.Usage.PromptTokens + reply.Usage.CompletionTokens,
-		},
+		"usage": usage,
 	}
 	return json.Marshal(resp)
 }
