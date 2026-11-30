@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/jaimegago/joe/internal/llm"
@@ -89,6 +90,23 @@ func WithAllowedComponents(sourceIDs []string) ExecutorOption {
 		}
 		e.allowedComponents = m
 	}
+}
+
+// AllowedComponents reports the component restriction this executor enforces:
+// restricted is false when no restriction is installed (every component_id
+// passes the scope check), and true when one is, in which case ids is the
+// sorted allow-list, empty when every component-scoped call is denied. It is
+// read-only; nothing can widen the set after construction.
+func (e *Executor) AllowedComponents() (ids []string, restricted bool) {
+	if e.allowedComponents == nil {
+		return nil, false
+	}
+	ids = make([]string, 0, len(e.allowedComponents))
+	for id := range e.allowedComponents {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids, true
 }
 
 // WithAllowedNamespaces restricts the executor to only permit Kubernetes tool

@@ -320,9 +320,11 @@ func (h *taskHandler) handleTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	zoneScope, _ := h.resolveZoneScope(r.Context(), req.Config)
+
 	// Build the agent + session (shared with the streaming task endpoint).
 	observer := &agentloop.SliceObserver{}
-	prepared := h.buildTaskRun(r.Context(), req, maxIterations, observer)
+	prepared := h.buildTaskRun(r.Context(), req, zoneScope, maxIterations, observer)
 	defer prepared.session.Close()
 
 	// Run with timeout
@@ -411,6 +413,10 @@ type preparedTask struct {
 	// key has no catalogue entry, in which case provider stays empty.
 	providerModel string
 	provider      string
+	// executor is the tool executor the loop runs through, retained so the
+	// restriction it holds can be read back against the prompt the same
+	// resolution produced.
+	executor *tools.Executor
 }
 
 // errMaxIterationsTooLow is returned by resolveMaxIterations when a request
@@ -439,9 +445,8 @@ func resolveMaxIterations(cfg *taskConfig) (int, error) {
 // The observer receives per-iteration step notifications. Construction is
 // infallible: all request-level validation (message, timeout, max_iterations)
 // is the caller's responsibility before invoking this.
-func (h *taskHandler) buildTaskRun(ctx context.Context, req taskRequest, maxIterations int, observer agentloop.RunObserver) *preparedTask {
+func (h *taskHandler) buildTaskRun(ctx context.Context, req taskRequest, zoneScope zoneScopeResult, maxIterations int, observer agentloop.RunObserver) *preparedTask {
 	safetyPolicy := h.resolveSafetyPolicy(req.Config)
-	zoneScope := h.resolveZoneScope(ctx, req.Config)
 
 	sessionID := req.SessionID
 	if sessionID == "" {
@@ -672,6 +677,7 @@ func (h *taskHandler) buildTaskRun(ctx context.Context, req taskRequest, maxIter
 		modelKey:      activeModel,
 		providerModel: providerModel,
 		provider:      provider,
+		executor:      executor,
 	}
 }
 
@@ -1095,15 +1101,15 @@ type zoneScopeResult struct {
 // a scope description for the system prompt, and full zone maps for enriching
 // violation error messages. Returns a zero zoneScopeResult when no zone
 // restriction is configured.
-func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) zoneScopeResult {
+func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) (zoneScopeResult, error) {
 	if cfg == nil || len(cfg.AllowedZones) == 0 {
-		return zoneScopeResult{}
+		return zoneScopeResult{}, nil
 	}
 
 	rbacRepo := h.server.services.RBAC
 	if rbacRepo == nil {
 		slog.Warn("task: allowed_zones specified but RBAC is not configured — ignoring")
-		return zoneScopeResult{}
+		return zoneScopeResult{}, nil
 	}
 
 	// Build set of allowed zone IDs for fast lookup
@@ -1132,7 +1138,7 @@ func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) zon
 	assignments, err := rbacRepo.ListAssignments(ctx)
 	if err != nil {
 		slog.Warn("task: failed to list zone assignments for scope resolution", "error", err)
-		return zoneScopeResult{}
+		return zoneScopeResult{}, nil
 	}
 
 	var allowed []string
@@ -1184,7 +1190,7 @@ func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) zon
 		scopeDesc:           scopeDesc,
 		sourceZoneMap:       sourceZoneMap,
 		namespaceZoneMap:    namespaceZoneMap,
-	}
+	}, nil
 }
 
 // collectSecretValuesFromSteps extracts any raw string values that appeared in

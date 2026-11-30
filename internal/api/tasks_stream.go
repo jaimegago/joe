@@ -113,6 +113,8 @@ func (h *taskHandler) handleTaskStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	zoneScope, _ := h.resolveZoneScope(r.Context(), req.Config)
+
 	// Once we commit to streaming, all further signalling is via SSE events;
 	// the status line is 200 and errors travel in the final event.
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -123,7 +125,7 @@ func (h *taskHandler) handleTaskStream(w http.ResponseWriter, r *http.Request) {
 
 	sse := &sseWriter{w: w, f: flusher}
 	observer := &streamObserver{sse: sse}
-	prepared := h.buildTaskRun(r.Context(), req, maxIterations, observer)
+	prepared := h.buildTaskRun(r.Context(), req, zoneScope, maxIterations, observer)
 	defer prepared.session.Close()
 
 	// Multi-turn continuity: seed prior conversation for this session.

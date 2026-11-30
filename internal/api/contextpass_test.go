@@ -89,7 +89,7 @@ func TestBuildTaskRun_OutputCapStampedFromTable(t *testing.T) {
 	srv, cap, _ := setupContextPassServer(t)
 	h := &taskHandler{server: srv}
 
-	prepared := h.buildTaskRun(context.Background(), taskRequest{Message: "hi"}, 1, &agentloop.SliceObserver{})
+	prepared := h.buildTaskRun(context.Background(), taskRequest{Message: "hi"}, zoneScopeResult{}, 1, &agentloop.SliceObserver{})
 	if _, err := prepared.agent.Run(context.Background(), prepared.session, "hi"); err != nil {
 		t.Fatalf("agent.Run: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestBuildTaskRun_ContextBudgetLiveAdjustable(t *testing.T) {
 	h := &taskHandler{server: srv}
 
 	// First request: store unset -> backstop fraction 0.7.
-	p1 := h.buildTaskRun(context.Background(), taskRequest{Message: "hi"}, 1, &agentloop.SliceObserver{})
+	p1 := h.buildTaskRun(context.Background(), taskRequest{Message: "hi"}, zoneScopeResult{}, 1, &agentloop.SliceObserver{})
 	b1 := p1.session.TokenBudget
 
 	if err := svc.SetContextBudget(context.Background(), 0.5); err != nil {
@@ -115,7 +115,7 @@ func TestBuildTaskRun_ContextBudgetLiveAdjustable(t *testing.T) {
 	}
 
 	// Second request on the SAME server: budget reflects the new fraction.
-	p2 := h.buildTaskRun(context.Background(), taskRequest{Message: "hi"}, 1, &agentloop.SliceObserver{})
+	p2 := h.buildTaskRun(context.Background(), taskRequest{Message: "hi"}, zoneScopeResult{}, 1, &agentloop.SliceObserver{})
 	b2 := p2.session.TokenBudget
 
 	if b2 <= 0 {

@@ -84,7 +84,7 @@ func TestContextOverflow_WritesAuditRow(t *testing.T) {
 	ctx = agentctx.WithSessionID(ctx, "sess-overflow")
 	ctx = agentctx.WithTaskID(ctx, "task-overflow")
 
-	prepared := h.buildTaskRun(ctx, taskRequest{Message: "hi"}, 1, &agentloop.SliceObserver{})
+	prepared := h.buildTaskRun(ctx, taskRequest{Message: "hi"}, zoneScopeResult{}, 1, &agentloop.SliceObserver{})
 	defer prepared.session.Close()
 
 	_, runErr := prepared.agent.Run(ctx, prepared.session, "hi")
@@ -148,7 +148,7 @@ func TestContextOverflow_HappyPathNoAudit(t *testing.T) {
 	ctx = agentctx.WithSessionID(ctx, "sess-ok")
 	ctx = agentctx.WithTaskID(ctx, "task-ok")
 
-	prepared := h.buildTaskRun(ctx, taskRequest{Message: "hi"}, 1, &agentloop.SliceObserver{})
+	prepared := h.buildTaskRun(ctx, taskRequest{Message: "hi"}, zoneScopeResult{}, 1, &agentloop.SliceObserver{})
 	defer prepared.session.Close()
 
 	_, runErr := prepared.agent.Run(ctx, prepared.session, "hi")
