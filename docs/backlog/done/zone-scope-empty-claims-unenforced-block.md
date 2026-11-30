@@ -1,6 +1,6 @@
 # Zone scope with no assigned components tells the model it cannot act, and enforces nothing
 
-Status: open
+Status: done — a requested zone scope now fails closed: known zones holding no component give the executor an empty, non-nil allow-list, an unknown zone is refused with a 400, a store error refuses the task, and the empty-scope wording states the enforced wall; delivered by the joe-pm thread `zone-scope-fail-closed` (D-0175), archived 2026-11-30. The body below is preserved as it stood.
 Priority: next
 
 When a task request carries `allowed_zones` but **no component is assigned to any

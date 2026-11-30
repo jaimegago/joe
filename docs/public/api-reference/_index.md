@@ -382,6 +382,23 @@ Request body (shared by both endpoints):
 
 `config` and its fields are optional.
 
+`allowed_zones` restricts the task to the components assigned to the named zones. A call
+that names a component outside them is refused, and its tool result carries the
+`error_code` `scope_denial`.
+
+- **Absent, or `[]`.** No zone scope: the task is not restricted by zone.
+- **A zone ID that does not exist.** The request is refused with `400`, and the message
+  and `details.unknown_zones` name every unknown ID. One unknown ID refuses the request
+  even when the others are valid. On a server with no zones configured, every ID is
+  unknown.
+- **Known zones holding no component.** The task runs, and every call that names a
+  component is refused with `scope_denial`, reads included. Tools that name no component
+  stay available.
+
+If Joe cannot read its zones or zone assignments while resolving the scope, the request
+fails with `500` and the task does not run. Neither endpoint ever runs a task unscoped in
+place of a scope it could not resolve.
+
 ### `POST /api/v1/tasks`
 
 Runs the task to completion and returns the full result synchronously. Response `200`:
