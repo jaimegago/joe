@@ -174,9 +174,10 @@ func TestE2E_ZoneScopeFailsClosed(t *testing.T) {
 			if !strings.Contains(string(raw), zoneScopeUnknown) {
 				t.Errorf("the refusal does not name %q: %s", zoneScopeUnknown, raw)
 			}
-			// The session-title call is asynchronous and never made for a
-			// refused task, so any new call here is the task's own.
-			if n := len(h.Responder.Calls()) - before; n != 0 {
+			// The session-title call joe makes for the earlier, accepted task
+			// is asynchronous and can land inside this window; it is not this
+			// task's call, so it is left out of the count.
+			if n := len(taskCalls(h.Responder.Calls(), before)); n != 0 {
 				t.Errorf("a refused task made %d model call(s)", n)
 			}
 		})
