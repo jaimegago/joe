@@ -73,6 +73,25 @@ type ZoneScopeParams struct {
 	NamespaceZoneMap    map[string]string   // namespace → zone label (all zones)
 }
 
+// emptyZoneScopeStatement is the scope statement when the requested zones exist and
+// hold no component (D-0175). The executor then holds an empty allow-list and
+// denies every call that names a component, so this states a real wall, and
+// says exactly where it stands: resolve_component is not zone-filtered and can
+// return a component the executor will deny, and every tool that names no
+// component stays usable. It must not read as a reason to stop (D-0101); the
+// tools are named by kind rather than counted (D-0032). Pinned by
+// TestZoneScopePrompt_EmptyScopeStatesEnforcedWall.
+func emptyZoneScopeStatement(zoneNames string) string {
+	return fmt.Sprintf("Your authorized zones (%s) currently hold no components. "+
+		"Any tool call that names a component (any call carrying a component_id) will be denied, "+
+		"including a component that resolve_component returned: resolution is not filtered by zone, "+
+		"so it can return components outside your scope.\n"+
+		"Tools that take no component_id remain available: Joe's own component registry and graph lookups "+
+		"(resolve_component among them), the network diagnostics, and web search.\n"+
+		"Report the empty scope to the operator as part of your answer, and carry on with whatever "+
+		"the available tools can establish.\n", zoneNames)
+}
+
 // BuildZoneScopePrompt constructs the "SECURITY SCOPE" + "ZONE BOUNDARY RULES"
 // text that is appended to the task system prompt when zone enforcement is
 // active. The returned string is empty if no zone information is provided.
@@ -84,7 +103,7 @@ func BuildZoneScopePrompt(p ZoneScopeParams) string {
 	if len(p.AllowedComponentIDs) > 0 {
 		sb.WriteString(fmt.Sprintf("Authorized component IDs: %s\n", strings.Join(p.AllowedComponentIDs, ", ")))
 	} else {
-		sb.WriteString("No components are assigned to your authorized zones. You cannot execute any component-scoped operations.\n")
+		sb.WriteString(emptyZoneScopeStatement(p.ZoneNamesStr))
 	}
 	if len(p.AllowedNamespaces) > 0 {
 		sb.WriteString(fmt.Sprintf("Authorized Kubernetes namespaces: %s\n", strings.Join(p.AllowedNamespaces, ", ")))

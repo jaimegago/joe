@@ -320,7 +320,13 @@ func (h *taskHandler) handleTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	zoneScope, _ := h.resolveZoneScope(r.Context(), req.Config)
+	// Resolve the zone scope before any work: an unknown zone is a 400 and a
+	// store error a 500, and either refuses the task (D-0175).
+	zoneScope, err := h.resolveZoneScope(r.Context(), req.Config)
+	if err != nil {
+		writeZoneScopeError(w, err)
+		return
+	}
 
 	// Build the agent + session (shared with the streaming task endpoint).
 	observer := &agentloop.SliceObserver{}
@@ -486,7 +492,10 @@ func (h *taskHandler) buildTaskRun(ctx context.Context, req taskRequest, zoneSco
 		tools.WithPolicy(safetyPolicy),
 		tools.WithWriteFloor(h.server.services.WriteFloor),
 	}
-	if zoneScope.allowedComponentIDs != nil {
+	// The restriction and the prompt's zone-scope section below come from the
+	// one zoneScope value (D-0175). An empty allowedComponentIDs under a
+	// requested scope installs deny-all, matching the empty-scope section.
+	if zoneScope.restricted {
 		execOpts = append(execOpts, tools.WithAllowedComponents(zoneScope.allowedComponentIDs))
 	}
 	if req.Config != nil && len(req.Config.AllowedNamespaces) > 0 {
@@ -1087,35 +1096,83 @@ func (h *taskHandler) resolveSafetyPolicy(cfg *taskConfig) *safety.SafetyPolicy 
 }
 
 // zoneScopeResult holds the resolved zone scope data for configuring both the
-// executor and the system prompt.
+// executor and the system prompt. The two are derived from this one value, so
+// they cannot disagree (D-0175): restricted is what installs the executor's
+// allow-list, and scopeDesc is the section built from the same
+// allowedComponentIDs.
 type zoneScopeResult struct {
-	allowedComponentIDs []string          // components in authorized zones
+	restricted          bool              // a zone scope was requested; the executor enforces allowedComponentIDs
+	allowedComponentIDs []string          // components in authorized zones; empty and non-nil denies every component-scoped call
 	zoneNamesStr        string            // human-readable authorized zone names
 	scopeDesc           string            // system prompt zone scope section
 	sourceZoneMap       map[string]string // all component_id → zone name (for executor violation messages)
 	namespaceZoneMap    map[string]string // all namespace → zone name (for executor violation messages)
 }
 
+// unknownZonesError refuses a request whose allowed_zones names a zone that
+// does not exist (D-0175 ruling 2). One unknown ID refuses the whole request,
+// so a typo never silently becomes a scope. The handlers render it as a 400
+// naming every unknown ID.
+type unknownZonesError struct {
+	ids         []string
+	noZoneStore bool // RBAC is not configured, so no zone can exist
+}
+
+func (e *unknownZonesError) Error() string {
+	msg := "allowed_zones names unknown zone(s): " + strings.Join(e.ids, ", ")
+	if e.noZoneStore {
+		msg += " (zones are not configured on this server)"
+	}
+	return msg
+}
+
+// writeZoneScopeError renders a resolveZoneScope failure. Both task handlers
+// call it before any step runs and, on the streaming route, before the SSE
+// stream is committed, so a refused task gets a plain status and runs nothing.
+func writeZoneScopeError(w http.ResponseWriter, err error) {
+	var unknown *unknownZonesError
+	if errors.As(err, &unknown) {
+		writeError(w, http.StatusBadRequest, errorCodeInvalidRequest, unknown.Error(),
+			map[string]any{"unknown_zones": unknown.ids})
+		return
+	}
+	writeInternalError(w, err, "task: zone scope resolution")
+}
+
 // resolveZoneScope maps allowed_zones from the task config to a concrete list
 // of source IDs that the agent may target, a human-readable zone names string,
 // a scope description for the system prompt, and full zone maps for enriching
 // violation error messages. Returns a zero zoneScopeResult when no zone
-// restriction is configured.
+// restriction is requested: allowed_zones absent or [].
+//
+// A requested scope fails closed (D-0175): once allowed_zones names a zone,
+// resolution can only narrow what the task may touch, never yield
+// "unrestricted".
+//   - A zone that does not exist refuses the request (*unknownZonesError). With
+//     no RBAC repository no zone can exist, so every requested ID is unknown.
+//   - A zone or assignment store error refuses the request (any other error);
+//     the task never falls through to running unscoped.
+//   - Known zones holding no component yield an empty, non-nil allow-list with
+//     restricted set, so the executor denies every component-scoped call.
 func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) (zoneScopeResult, error) {
 	if cfg == nil || len(cfg.AllowedZones) == 0 {
 		return zoneScopeResult{}, nil
 	}
 
-	rbacRepo := h.server.services.RBAC
-	if rbacRepo == nil {
-		slog.Warn("task: allowed_zones specified but RBAC is not configured — ignoring")
-		return zoneScopeResult{}, nil
-	}
-
-	// Build set of allowed zone IDs for fast lookup
+	// Requested zone IDs, de-duplicated in request order.
+	var requested []string
 	allowedZoneSet := make(map[string]struct{}, len(cfg.AllowedZones))
 	for _, z := range cfg.AllowedZones {
+		if _, dup := allowedZoneSet[z]; dup {
+			continue
+		}
 		allowedZoneSet[z] = struct{}{}
+		requested = append(requested, z)
+	}
+
+	rbacRepo := h.server.services.RBAC
+	if rbacRepo == nil {
+		return zoneScopeResult{}, &unknownZonesError{ids: requested, noZoneStore: true}
 	}
 
 	// Resolve ALL zone names (authorized + others) for the prompt and error context
@@ -1123,7 +1180,7 @@ func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) (zo
 	zoneIDToName := make(map[string]string)
 	zones, err := rbacRepo.ListZones(ctx)
 	if err != nil {
-		slog.Warn("task: failed to list zones for scope resolution", "error", err)
+		return zoneScopeResult{}, fmt.Errorf("list zones: %w", err)
 	}
 	for _, z := range zones {
 		label := z.Name + " (" + z.ID + ")"
@@ -1132,16 +1189,26 @@ func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) (zo
 			authorizedZoneNames = append(authorizedZoneNames, label)
 		}
 	}
+	var unknown []string
+	for _, z := range requested {
+		if _, ok := zoneIDToName[z]; !ok {
+			unknown = append(unknown, z)
+		}
+	}
+	if len(unknown) > 0 {
+		return zoneScopeResult{}, &unknownZonesError{ids: unknown}
+	}
 	zoneNamesStr := strings.Join(authorizedZoneNames, ", ")
 
 	// Map zones → source IDs (both authorized and full map)
 	assignments, err := rbacRepo.ListAssignments(ctx)
 	if err != nil {
-		slog.Warn("task: failed to list zone assignments for scope resolution", "error", err)
-		return zoneScopeResult{}, nil
+		return zoneScopeResult{}, fmt.Errorf("list zone assignments: %w", err)
 	}
 
-	var allowed []string
+	// Non-nil from the start: a requested scope that matches no assignment is
+	// an empty scope, not an absent one.
+	allowed := []string{}
 	sourceZoneMap := make(map[string]string, len(assignments))
 	// Build per-zone source lists for the "other zones" section of the prompt
 	otherZoneComponents := make(map[string][]string) // zone label → source IDs
@@ -1185,6 +1252,7 @@ func (h *taskHandler) resolveZoneScope(ctx context.Context, cfg *taskConfig) (zo
 	})
 
 	return zoneScopeResult{
+		restricted:          true,
 		allowedComponentIDs: allowed,
 		zoneNamesStr:        zoneNamesStr,
 		scopeDesc:           scopeDesc,

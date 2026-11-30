@@ -113,7 +113,14 @@ func (h *taskHandler) handleTaskStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	zoneScope, _ := h.resolveZoneScope(r.Context(), req.Config)
+	// Resolve the zone scope before committing to the stream, so a refusal
+	// (unknown zone: 400, store error: 500) is a plain status and runs no step
+	// (D-0175).
+	zoneScope, err := h.resolveZoneScope(r.Context(), req.Config)
+	if err != nil {
+		writeZoneScopeError(w, err)
+		return
+	}
 
 	// Once we commit to streaming, all further signalling is via SSE events;
 	// the status line is 200 and errors travel in the final event.

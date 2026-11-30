@@ -861,6 +861,29 @@ and becomes load-bearing.
 
 ## API reference — `/api-reference/`
 
+### A requested zone scope fails closed: unknown zones are refused, empty zones deny every component call
+
+- **Claim.** `allowed_zones` absent or `[]` means no zone scope; an unknown zone ID is
+  refused with `400` naming it, even beside valid IDs; known zones holding no component
+  run with every component-naming call refused as `scope_denial`, reads included; a zone
+  or assignment store error refuses the task with `500`, and a task is never run unscoped
+  in place of a scope Joe could not resolve.
+- **Mechanism.** `resolveZoneScope` (`internal/api`) returns the scope, an
+  `unknownZonesError`, or a store error, before any step and before the stream commits;
+  `buildTaskRun` installs `tools.WithAllowedComponents` from the same value the prompt
+  section is built from; the executor's zone check denies every `component_id` against an
+  empty allow-list (`internal/tools`). D-0175.
+- **Pinning tests.** `TestE2E_ZoneScopeFailsClosed`,
+  `TestTaskEndpoint_EmptyZoneScope_DeniesComponentRead`,
+  `TestTaskEndpoint_ZoneScopeStoreError_RefusesTask`,
+  `TestTaskEndpoint_UnknownZone_Refused`, `TestTaskEndpoint_ZonesWithoutZoneStore_Refused`,
+  `TestBuildTaskRun_EmptyZoneScope_PromptAndExecutorAgree`,
+  `TestTaskEndpoint_NoZoneScope_Unrestricted`,
+  `TestExecutor_ZoneScope_EmptyAllowedSources_DeniesAll`.
+- **Binding note.** Mechanism-bound. The page makes no claim that `resolve_component` or
+  the graph tools are zone-filtered; they are not
+  (`docs/backlog/resolve-component-ignores-zone-scope.md`).
+
 ### A session's audit trail is read back in write order, read-only, and its reasons are the model's own
 
 - **Claim.** `GET /api/v1/sessions/{id}/audit-trail` returns one entry for each act the

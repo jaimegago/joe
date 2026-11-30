@@ -14,6 +14,65 @@ unit of work that produced it.
 
 ---
 
+## D-0175 — A requested zone scope fails closed: an unknown zone is refused, a store error refuses the task, and known zones holding no component run under deny-all
+
+- Date: 2026-11-30
+- Status: accepted
+- Session: zone-scope-fail-closed
+- Decision: **once a task request names at least one zone in `allowed_zones`, resolving
+  the scope can only narrow what the task may touch. It never yields "unrestricted".**
+  Four rulings, settled by the maintainer in a design discussion on 2026-11-29 (joe-pm
+  `threads/zone-scope-empty-claim.md`):
+  1. **The invariant.** Zones that exist and hold no component give the executor an
+     **empty, non-nil** allow-list, so every component-scoped call is denied, reads
+     included. A zone or assignment store **error** during resolution refuses the task
+     with a `500` before any step runs; it never falls through to an unscoped run. With
+     **no zone store** (RBAC not configured) no named zone can exist, so ruling 2 applies
+     and the request is a `400` naming every requested ID. The prompt's zone-scope section
+     and the executor's restriction are derived from **one** resolved value
+     (`zoneScopeResult`), so whichever branch the prompt takes, the executor holds the
+     matching restriction. This holds on every entry point that accepts `allowed_zones`:
+     `POST /api/v1/tasks` and `POST /api/v1/tasks/stream`, which share `resolveZoneScope`
+     and `buildTaskRun`; the stream route resolves before it commits to SSE. Auto Joe's
+     run scope (`internal/autorun`) takes a `zones` selection, not `allowed_zones`, and
+     already refused an empty or unresolvable scope (`ErrEmptyScope`).
+  2. **The request boundary.** An `allowed_zones` entry naming a zone that does not exist
+     refuses the whole request with a `400` (`invalid_request`) that names the offending
+     IDs in the message and in `details.unknown_zones`, even beside valid zones, so a typo
+     never takes effect. Known zones holding zero components are **not** an error.
+  3. **The wording.** The empty-scope branch of `BuildZoneScopePrompt` names the authorized
+     zones and says they hold no components; says any call naming a component will be
+     denied, including one `resolve_component` returned, because resolution is not
+     zone-filtered; says the tools that take no `component_id` remain available, named by
+     kind (D-0032); and tells the model to report the empty scope in its answer and carry
+     on with what those tools can establish. The flat "You cannot execute any
+     component-scoped operations" is gone. The non-empty branch is unchanged.
+  4. **The scope boundary.** `allowed_zones` absent and `[]` still mean "no zone scope".
+     Namespace scope is untouched: it has no resolution step and so no zero-match
+     collapse. The non-empty matching path is unchanged. Two adjacent gaps are filed, not
+     fixed: `docs/backlog/resolve-component-ignores-zone-scope.md` and
+     `docs/backlog/scope-denial-unaudited.md`.
+- Basis: the empty-scope branch told the model it could not act while
+  `buildTaskRun` installed `tools.WithAllowedComponents` only on a non-nil list and
+  `resolveZoneScope` returned nil on zero matches, so the executor skipped its zone check
+  entirely. A `ListAssignments` error, swallowed as a warning, silently lifted a scope the
+  operator had asked for, and an unknown zone ID resolved to nothing. Pinned by
+  `TestTaskEndpoint_EmptyZoneScope_DeniesComponentRead`,
+  `TestTaskEndpoint_ZoneScopeStoreError_RefusesTask`,
+  `TestTaskEndpoint_UnknownZone_Refused`, `TestTaskEndpoint_ZonesWithoutZoneStore_Refused`,
+  `TestBuildTaskRun_EmptyZoneScope_PromptAndExecutorAgree`,
+  `TestZoneScopePrompt_EmptyScopeStatesEnforcedWall`,
+  `TestZoneScopePrompt_EmptyScopeKeepsResolveBeforeActing`, the regression pins
+  `TestTaskEndpoint_NoZoneScope_Unrestricted`,
+  `TestTaskEndpoint_MatchingZoneScope_Unchanged`, `TestBuildTaskRun_ZoneScopeRegression`,
+  and end to end by `TestE2E_ZoneScopeFailsClosed`.
+- Supersedes: nothing. **Refines D-0101's lesson into enforcement.** D-0101 fixed an
+  unenforced stopping instruction by rewording it; here the instruction described a wall
+  that did not exist. An unenforced stopping instruction is fixed by making it true and
+  stating it accurately, not by softening it alone. The old clause was both unenforced
+  and over-broad; the new text states a wall the executor now holds, and states exactly
+  where it stands.
+
 ## D-0174 — Output tokens include thinking for every provider, a thinking count sits beside them, and every meter is input plus output; the provider's stated total is evidence
 
 - Date: 2026-11-30
