@@ -30,7 +30,7 @@ func (r *recordingLLM) Chat(_ context.Context, req llm.ChatRequest) (*llm.ChatRe
 	r.mu.Unlock()
 	return &llm.ChatResponse{
 		Content: r.answer,
-		Usage:   llm.TokenUsage{InputTokens: 3, OutputTokens: 2, TotalTokens: 5},
+		Usage:   llm.TokenUsage{InputTokens: 3, OutputTokens: 2},
 	}, nil
 }
 

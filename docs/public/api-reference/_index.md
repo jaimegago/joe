@@ -395,7 +395,7 @@ Runs the task to completion and returns the full result synchronously. Response 
   "steps": [ { "step_number": 1, "llm_request": {…}, "llm_response": {…}, "tool_results": [ … ] } ],
   "final_answer": "string",
   "tools_used": ["string"],
-  "total_tokens": { "input_tokens": 100, "output_tokens": 50 },
+  "total_tokens": { "input_tokens": 100, "output_tokens": 50, "thinking_tokens": 20 },
   "duration_ms": 1234,
   "model": "string",
   "provider": "string",
@@ -405,6 +405,21 @@ Runs the task to completion and returns the full result synchronously. Response 
   "error_code": "string"
 }
 ```
+
+`output_tokens` counts every token the provider bills at its output price: the answer
+and the model's thinking (reasoning) tokens together, for every provider. Joe's total
+for a call is `input_tokens` plus `output_tokens`. The cost Joe records, its cost limits
+and its session token ceiling are all built from those two counts.
+
+`total_tokens` may also carry `thinking_tokens`: how many of `output_tokens` were
+thinking. It is a figure inside `output_tokens`. Do not add it to `output_tokens`. It is
+present only when the provider reports a thinking breakdown for every LLM call in the
+task, and a present `0` means the provider reported no thinking. An absent field means
+the split was not reported, so for a model that thinks it is unknown. It does not mean
+zero. Gemini reports the count on every call. Anthropic and OpenAI-compatible providers
+report it when the response carries one (`usage.output_tokens_details.thinking_tokens`
+and `usage.completion_tokens_details.reasoning_tokens`). A step's `usage` follows the
+same rule for its one call.
 
 `total_tokens` may also carry `cache_read_tokens` and `cache_write_tokens`. Each is
 present only when the provider reports it for every LLM call in the task, and a present

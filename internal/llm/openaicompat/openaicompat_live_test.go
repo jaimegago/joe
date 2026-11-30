@@ -57,8 +57,8 @@ func TestLive_Gemini_Chat(t *testing.T) {
 	if resp.Content == "" {
 		t.Errorf("expected non-empty Content, got empty (usage=%+v)", resp.Usage)
 	}
-	if resp.Usage.TotalTokens == 0 {
-		t.Errorf("expected non-zero TotalTokens, got %+v", resp.Usage)
+	if resp.Usage.Total() == 0 {
+		t.Errorf("expected a non-zero token total, got %+v", resp.Usage)
 	}
 	t.Logf("live chat ok: content=%q usage=%+v", resp.Content, resp.Usage)
 }

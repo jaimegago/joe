@@ -34,7 +34,7 @@ func (c *capturingChatLLM) Chat(_ context.Context, req llm.ChatRequest) (*llm.Ch
 	c.mu.Lock()
 	c.last = req
 	c.mu.Unlock()
-	return &llm.ChatResponse{Content: "done", Usage: llm.TokenUsage{InputTokens: 1, OutputTokens: 1, TotalTokens: 2}}, nil
+	return &llm.ChatResponse{Content: "done", Usage: llm.TokenUsage{InputTokens: 1, OutputTokens: 1}}, nil
 }
 func (c *capturingChatLLM) lastReq() llm.ChatRequest {
 	c.mu.Lock()

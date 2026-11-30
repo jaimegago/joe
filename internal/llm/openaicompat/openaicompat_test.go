@@ -3,6 +3,7 @@ package openaicompat
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -147,7 +148,7 @@ func TestChat_RequestMapping(t *testing.T) {
 	if resp.Content != "ok" {
 		t.Errorf("content = %q, want ok", resp.Content)
 	}
-	if resp.Usage.InputTokens != 5 || resp.Usage.OutputTokens != 7 || resp.Usage.TotalTokens != 12 {
+	if resp.Usage.InputTokens != 5 || resp.Usage.OutputTokens != 7 || resp.Usage.Total() != 12 {
 		t.Errorf("usage = %+v, want 5/7/12", resp.Usage)
 	}
 }
@@ -334,5 +335,83 @@ func TestChat_StatedModel(t *testing.T) {
 				t.Errorf("StatedModel = %q, want %q", resp.StatedModel, tt.want)
 			}
 		})
+	}
+}
+
+// usageFor runs one Chat against a server answering with the given usage
+// object and returns the mapped usage.
+func usageFor(t *testing.T, usage string) llm.TokenUsage {
+	t.Helper()
+	t.Setenv("OPENAI_API_KEY", "")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}],"usage":` + usage + `}`))
+	}))
+	defer srv.Close()
+
+	c := newTestClient(t, srv.URL+"/v1")
+	resp, err := c.Chat(context.Background(), llm.ChatRequest{Messages: []llm.Message{{Role: "user", Content: "go"}}})
+	if err != nil {
+		t.Fatalf("Chat: %v", err)
+	}
+	return resp.Usage
+}
+
+// completion_tokens already counts reasoning tokens, so output is the server's
+// figure unchanged and completion_tokens_details.reasoning_tokens is the
+// thinking count inside it — a reported zero included.
+func TestChat_ReasoningTokensReported(t *testing.T) {
+	for _, reasoning := range []int{0, 192} {
+		u := usageFor(t, fmt.Sprintf(`{"prompt_tokens":30,"completion_tokens":250,"total_tokens":280,"completion_tokens_details":{"reasoning_tokens":%d}}`, reasoning))
+		if u.InputTokens != 30 || u.OutputTokens != 250 {
+			t.Errorf("reasoning=%d: input/output = %d/%d, want 30/250 unchanged", reasoning, u.InputTokens, u.OutputTokens)
+		}
+		if u.ThinkingTokens == nil || *u.ThinkingTokens != reasoning {
+			t.Errorf("reasoning=%d: ThinkingTokens = %v, want %d", reasoning, u.ThinkingTokens, reasoning)
+		}
+		if got := u.Total(); got != 280 {
+			t.Errorf("reasoning=%d: Total() = %d, want 280", reasoning, got)
+		}
+		if _, disagrees := u.ProviderTotalDisagreement(); disagrees {
+			t.Errorf("reasoning=%d: the stated total 280 equals input plus output; no disagreement expected", reasoning)
+		}
+	}
+}
+
+// A server that reports no reasoning breakdown leaves the count nil —
+// unreported, never a defaulted zero.
+func TestChat_ReasoningTokensUnreported(t *testing.T) {
+	for name, usage := range map[string]string{
+		"no details object":       `{"prompt_tokens":3,"completion_tokens":4,"total_tokens":7}`,
+		"details without a count": `{"prompt_tokens":3,"completion_tokens":4,"total_tokens":7,"completion_tokens_details":{}}`,
+	} {
+		u := usageFor(t, usage)
+		if u.ThinkingTokens != nil {
+			t.Errorf("%s: ThinkingTokens = %d, want nil", name, *u.ThinkingTokens)
+		}
+		if u.OutputTokens != 4 {
+			t.Errorf("%s: OutputTokens = %d, want 4", name, u.OutputTokens)
+		}
+	}
+}
+
+// The server's total_tokens is kept as evidence and moves nothing: Joe's total
+// is input plus output whatever the server states, and a server that states
+// none leaves the evidence nil.
+func TestChat_StatedTotalIsEvidenceOnly(t *testing.T) {
+	disagreeing := usageFor(t, `{"prompt_tokens":3,"completion_tokens":4,"total_tokens":20}`)
+	if got := disagreeing.Total(); got != 7 {
+		t.Errorf("Total() = %d, want 7 (input plus output wins over the stated 20)", got)
+	}
+	if stated, disagrees := disagreeing.ProviderTotalDisagreement(); !disagrees || stated != 20 {
+		t.Errorf("ProviderTotalDisagreement() = (%d, %v), want (20, true)", stated, disagrees)
+	}
+
+	unstated := usageFor(t, `{"prompt_tokens":3,"completion_tokens":4}`)
+	if unstated.ProviderTotalTokens != nil {
+		t.Errorf("ProviderTotalTokens = %d, want nil when the server states no total", *unstated.ProviderTotalTokens)
+	}
+	if got := unstated.Total(); got != 7 {
+		t.Errorf("Total() = %d, want 7", got)
 	}
 }

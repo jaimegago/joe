@@ -47,7 +47,6 @@ func testInstrumentedAdapter_SuccessfulChat(t *testing.T) {
 		Usage: llm.TokenUsage{
 			InputTokens:  100,
 			OutputTokens: 50,
-			TotalTokens:  150,
 		},
 	}
 
@@ -170,7 +169,6 @@ func testInstrumentedAdapter_TokenTracking(t *testing.T) {
 		Usage: llm.TokenUsage{
 			InputTokens:  50,
 			OutputTokens: 30,
-			TotalTokens:  80,
 		},
 	}
 
@@ -187,7 +185,6 @@ func testInstrumentedAdapter_TokenTracking(t *testing.T) {
 		Usage: llm.TokenUsage{
 			InputTokens:  75,
 			OutputTokens: 45,
-			TotalTokens:  120,
 		},
 	}
 
@@ -329,7 +326,6 @@ func TestInstrumentation_GetStats(t *testing.T) {
 		Usage: llm.TokenUsage{
 			InputTokens:  10,
 			OutputTokens: 20,
-			TotalTokens:  30,
 		},
 	}
 

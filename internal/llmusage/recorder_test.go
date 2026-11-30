@@ -279,7 +279,7 @@ func TestRecorder_Chat_RecordsOneRow(t *testing.T) {
 	inner := &fakeInnerAdapter{
 		resp: &llm.ChatResponse{
 			Content: "hi",
-			Usage:   llm.TokenUsage{InputTokens: 12, OutputTokens: 7, TotalTokens: 19},
+			Usage:   llm.TokenUsage{InputTokens: 12, OutputTokens: 7},
 		},
 	}
 	repo := &fakeRepo{}
@@ -324,6 +324,48 @@ func TestRecorder_Chat_RecordsOneRow(t *testing.T) {
 	// nano-units: 141e-6 * 1e9 = 141_000
 	if got.EstimatedCostNano != 141_000 {
 		t.Errorf("estimated_cost_nano = %d, want 141_000", got.EstimatedCostNano)
+	}
+}
+
+// TestRecorder_Chat_ThinkingCountCarriedCostUnchangedInForm: the row carries
+// the thinking count the provider reported, nil when it reported none, and
+// the cost is input and output times their prices and nothing else. Output
+// already includes thinking, so the thinking count is never priced again:
+// the same output figure costs the same with or without a count beside it.
+func TestRecorder_Chat_ThinkingCountCarriedCostUnchangedInForm(t *testing.T) {
+	thinking, zero := 700, 0
+	// 1000 input * (3/1e6) + 750 output * (15/1e6) = 3000e-6 + 11250e-6 USD
+	// = 14_250_000 nano-units, whatever the thinking count says.
+	const wantCost = 14_250_000
+	for name, count := range map[string]*int{"reported": &thinking, "reported zero": &zero, "unreported": nil} {
+		t.Run(name, func(t *testing.T) {
+			inner := &fakeInnerAdapter{resp: &llm.ChatResponse{
+				Usage: llm.TokenUsage{InputTokens: 1000, OutputTokens: 750, ThinkingTokens: count},
+			}}
+			repo := &fakeRepo{}
+			rec, _ := newTestRecorder("claude", "claude-sonnet-4-20250514", "USD", 1.0, repo, inner)
+
+			if _, err := rec.Chat(context.Background(), llm.ChatRequest{}); err != nil {
+				t.Fatalf("Chat returned error: %v", err)
+			}
+			rows := repo.snapshot()
+			if len(rows) != 1 {
+				t.Fatalf("expected 1 usage row, got %d", len(rows))
+			}
+			got := rows[0]
+			switch {
+			case count == nil && got.ThinkingTokens != nil:
+				t.Errorf("thinking_tokens = %d, want nil for a call with no breakdown", *got.ThinkingTokens)
+			case count != nil && (got.ThinkingTokens == nil || *got.ThinkingTokens != *count):
+				t.Errorf("thinking_tokens = %v, want %d", got.ThinkingTokens, *count)
+			}
+			if got.InputTokens != 1000 || got.OutputTokens != 750 {
+				t.Errorf("tokens (in/out) = %d/%d, want 1000/750", got.InputTokens, got.OutputTokens)
+			}
+			if got.EstimatedCostNano != wantCost {
+				t.Errorf("estimated_cost_nano = %d, want %d (input and output priced, thinking not priced again)", got.EstimatedCostNano, wantCost)
+			}
+		})
 	}
 }
 

@@ -226,7 +226,7 @@ type taskStubLLM struct {
 func (s *taskStubLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatResponse, error) {
 	return &llm.ChatResponse{
 		Content: s.response,
-		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 	}, nil
 }
 
@@ -246,7 +246,7 @@ func (s *taskStatedLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatRes
 	s.calls++
 	return &llm.ChatResponse{
 		Content:     "ok",
-		Usage:       llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage:       llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 		StatedModel: s.stated[i],
 	}, nil
 }
@@ -263,12 +263,12 @@ func (t *taskToolLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatRespo
 			ToolCalls: []llm.ToolCall{
 				{ID: "tc-1", Name: "graph_query", Args: map[string]any{"query": "services"}},
 			},
-			Usage: llm.TokenUsage{InputTokens: 20, OutputTokens: 10, TotalTokens: 30},
+			Usage: llm.TokenUsage{InputTokens: 20, OutputTokens: 10},
 		}, nil
 	}
 	return &llm.ChatResponse{
 		Content: "Found 3 services in the graph.",
-		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20, TotalTokens: 70},
+		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20},
 	}, nil
 }
 
@@ -280,7 +280,7 @@ func (m *maxIterLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatRespon
 		ToolCalls: []llm.ToolCall{
 			{ID: "tc-loop", Name: "graph_query", Args: map[string]any{"query": "loop"}},
 		},
-		Usage: llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage: llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 	}, nil
 }
 
@@ -718,7 +718,7 @@ func (s *titleStubLLM) Chat(_ context.Context, req llm.ChatRequest) (*llm.ChatRe
 	}
 	return &llm.ChatResponse{
 		Content: "ok",
-		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 	}, nil
 }
 
@@ -804,7 +804,7 @@ func (s *sentinelTitleStubLLM) Chat(_ context.Context, req llm.ChatRequest) (*ll
 	}
 	return &llm.ChatResponse{
 		Content: "ok",
-		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage:   llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 	}, nil
 }
 
@@ -896,12 +896,12 @@ func (t *taskSynthLLM) Chat(_ context.Context, req llm.ChatRequest) (*llm.ChatRe
 	if n := len(req.Messages); n > 0 && req.Messages[n-1].Content == prompts.MaxIterationsSynthesis {
 		return &llm.ChatResponse{
 			Content: "Synthesized answer from the evidence gathered so far.",
-			Usage:   llm.TokenUsage{InputTokens: 20, OutputTokens: 8, TotalTokens: 28},
+			Usage:   llm.TokenUsage{InputTokens: 20, OutputTokens: 8},
 		}, nil
 	}
 	return &llm.ChatResponse{
 		ToolCalls: []llm.ToolCall{{ID: "tc-loop", Name: "graph_query", Args: map[string]any{"query": "loop"}}},
-		Usage:     llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage:     llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 	}, nil
 }
 
@@ -1154,12 +1154,12 @@ func (m *floorMutateLLM) Chat(_ context.Context, _ llm.ChatRequest) (*llm.ChatRe
 			ToolCalls: []llm.ToolCall{
 				{ID: "tc-w", Name: "github_comment", Args: map[string]any{"path": "/tmp/joe-floor-test", "content": "x"}},
 			},
-			Usage: llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+			Usage: llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 		}, nil
 	}
 	return &llm.ChatResponse{
 		Content: "I could not write the file.",
-		Usage:   llm.TokenUsage{InputTokens: 5, OutputTokens: 2, TotalTokens: 7},
+		Usage:   llm.TokenUsage{InputTokens: 5, OutputTokens: 2},
 	}, nil
 }
 

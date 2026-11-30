@@ -28,7 +28,7 @@ func TestAgenticLoop_RecordsOnePerChatCall(t *testing.T) {
 	inner := &fakeInnerAdapter{
 		resp: &llm.ChatResponse{
 			Content: "done",
-			Usage:   llm.TokenUsage{InputTokens: 100, OutputTokens: 50, TotalTokens: 150},
+			Usage:   llm.TokenUsage{InputTokens: 100, OutputTokens: 50},
 		},
 	}
 	repo := &fakeRepo{}
@@ -92,7 +92,7 @@ func TestNonAgenticChat_RecordsSessionWithoutTaskID(t *testing.T) {
 	inner := &fakeInnerAdapter{
 		resp: &llm.ChatResponse{
 			Content: "ok",
-			Usage:   llm.TokenUsage{InputTokens: 5, OutputTokens: 3, TotalTokens: 8},
+			Usage:   llm.TokenUsage{InputTokens: 5, OutputTokens: 3},
 		},
 	}
 	repo := &fakeRepo{}

@@ -27,12 +27,12 @@ func (m *synthesizingLLM) Chat(_ context.Context, req llm.ChatRequest) (*llm.Cha
 		m.synthCalls++
 		return &llm.ChatResponse{
 			Content: "synthesized answer from evidence gathered so far",
-			Usage:   llm.TokenUsage{InputTokens: 20, OutputTokens: 8, TotalTokens: 28},
+			Usage:   llm.TokenUsage{InputTokens: 20, OutputTokens: 8},
 		}, nil
 	}
 	return &llm.ChatResponse{
 		ToolCalls: []llm.ToolCall{{ID: "call-1", Name: "nonexistent_tool", Args: map[string]any{}}},
-		Usage:     llm.TokenUsage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15},
+		Usage:     llm.TokenUsage{InputTokens: 10, OutputTokens: 5},
 	}, nil
 }
 

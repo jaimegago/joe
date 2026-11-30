@@ -14,6 +14,67 @@ unit of work that produced it.
 
 ---
 
+## D-0174 — Output tokens include thinking for every provider, a thinking count sits beside them, and every meter is input plus output; the provider's stated total is evidence
+
+- Date: 2026-11-30
+- Status: accepted
+- Session: thinking-tokens-counted
+- Decision: Joe's output figure means every token billed at the output price, and every
+  meter Joe keeps is built from input and output alone.
+  - **`llm.TokenUsage.OutputTokens` is the answer and the model's thinking together, for
+    every provider.** Gemini reports the two apart, so its adapter adds
+    `ThoughtsTokenCount` to `CandidatesTokenCount`. Anthropic's `output_tokens` and an
+    OpenAI-compatible `completion_tokens` already include thinking and pass through.
+  - **`ThinkingTokens` is how many of the output tokens were thinking**: a figure inside
+    output, never added to it. It is nil when the provider gives no breakdown and a
+    number, which may be zero, when it does, on the cache counts' convention. Gemini
+    reports it on every response that carries usage; Anthropic and OpenAI-compatible
+    servers when the response carries `usage.output_tokens_details.thinking_tokens` or
+    `usage.completion_tokens_details.reasoning_tokens`.
+  - **Gemini input is `PromptTokenCount` plus `ToolUsePromptTokenCount`.**
+  - **Joe's total is input plus output** (`TokenUsage.Total`). The recorded cost, the
+    hourly, daily and monthly cost limits, the task response's counts, the OpenTelemetry
+    counters and the session token ceiling (and so an Auto Joe run's) derive from those
+    two counts. No meter reads the provider's stated total.
+  - **The provider's stated total is evidence** (`ProviderTotalTokens`, nil when the
+    provider states none). It stays on the trace span as `llm.tokens.total`. When it
+    disagrees with input plus output the instrumentation logs
+    `llm_provider_total_disagreement` with both figures and the gap, and changes no
+    count.
+  - **The price row prices every output token, thinking included** (`PerTokenPrice`).
+    There is no thinking price. A vendor pricing thinking apart from output is the
+    trigger to add one.
+  - **The task response carries `thinking_tokens`** in `total_tokens` and in each step's
+    `usage`, absent when unreported, on the every-call rule the cache counts use.
+  - **`llm_usage.thinking_tokens`** (migration 037) is nullable. Rows already written
+    are not touched: no backfill and no estimate. NULL means not recorded, and for a
+    thinking model such a row's `output_tokens` may leave thinking out.
+  - **Unchanged:** Joe sends no thinking setting to any provider, the output cap is the
+    same, and the cache counts mean what they meant.
+- Consumer-visible change: for a Gemini model that thinks, `output_tokens` on the task
+  response, the `llm.tokens.output` counter and `llm_usage.output_tokens` are larger
+  than before by the thinking tokens, and recorded cost rises with them. A session's
+  token ceiling counted Gemini thinking already, through the provider's total; it now
+  counts it through output. `thinking_tokens` is a new field.
+- Basis: Gemini's API reference defines `totalTokenCount` as prompt + tool-use prompt +
+  thoughts + response candidates, and Google's pricing page heads the output column
+  "Output price (including thinking tokens)". Anthropic documents thinking as billed as
+  output tokens, with `output_tokens` the inclusive total and
+  `usage.output_tokens_details.thinking_tokens` the count inside it. OpenAI documents
+  reasoning tokens as billed as output tokens and counted in completion tokens, with
+  `completion_tokens_details.reasoning_tokens` optional. All read 2026-11-30 (joe-pm
+  `threads/thinking-tokens-counted.md`). How Gemini bills tool-use prompt tokens was
+  stated on no page read; counting them as input rests on the SDK's description of them
+  as results "provided back to the model as input" and on the total's definition. Joe
+  offers Gemini no built-in tool, so the count is expected to be zero. A separate
+  additive thinking field was rejected: every consumer would have to add it, and it
+  would mean subtracting reasoning back out of Anthropic and OpenAI output (joe-pm
+  `threads/thinking-tokens-design.md`).
+- Supersedes: nothing. `docs/backlog/thinking-tokens-unrecorded.md` keeps the one
+  question this leaves open, the output cap and a thinking budget, and
+  `docs/backlog/cached-input-pricing.md` holds the larger pricing error this does not
+  touch.
+
 ## D-0173 — A model response carries the model the provider stated, and a task reports the distinct stated values beside the model Joe asked for; nothing is filled in from configuration
 
 - Date: 2026-11-20

@@ -37,12 +37,12 @@ func (a *findingsLLM) Chat(_ context.Context, req llm.ChatRequest) (*llm.ChatRes
 	if a.calls == 1 {
 		return &llm.ChatResponse{
 			ToolCalls: []llm.ToolCall{{ID: "tc-1", Name: "graph_query", Args: map[string]any{"query": "services"}}},
-			Usage:     llm.TokenUsage{InputTokens: 20, OutputTokens: 10, TotalTokens: 30},
+			Usage:     llm.TokenUsage{InputTokens: 20, OutputTokens: 10},
 		}, nil
 	}
 	return &llm.ChatResponse{
 		Content: "I took the scope.\n\n" + a.findingsBlock + "\nTURN-KIND: answer",
-		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20, TotalTokens: 70},
+		Usage:   llm.TokenUsage{InputTokens: 50, OutputTokens: 20},
 	}, nil
 }
 

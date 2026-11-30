@@ -194,7 +194,7 @@ func probeCall(id, component string) llm.ToolCall {
 }
 
 func usage(n int) llm.TokenUsage {
-	return llm.TokenUsage{InputTokens: n, OutputTokens: 0, TotalTokens: n}
+	return llm.TokenUsage{InputTokens: n, OutputTokens: 0}
 }
 
 var defaultBudget = Budget{TokenCeiling: 10_000, WallClock: 10 * time.Second, ReportReserveTokens: 500, ReportReserve: 5 * time.Second}

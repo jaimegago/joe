@@ -42,12 +42,17 @@ const TimestampLayout = "2006-01-02T15:04:05.000000000Z07:00"
 // the migration 017 columns are nullable for exactly this case, matching
 // audit_log's convention (every empty string round-trips to NULL).
 // Currency is NOT NULL with no default; callers must always supply it.
+//
+// OutputTokens is every token billed at the output price, thinking included.
+// ThinkingTokens is how many of them were thinking, and is stored as SQL NULL
+// when nil: the provider gave no breakdown for the call (migration 037).
 type Row struct {
 	Timestamp         time.Time
 	Principal         string
 	Model             string
 	InputTokens       int
 	OutputTokens      int
+	ThinkingTokens    *int
 	EstimatedCostNano int64
 	Currency          string
 	SessionID         string
@@ -180,16 +185,21 @@ func (r *sqlRepository) Insert(ctx context.Context, row Row) error {
 	if row.TaskID != "" {
 		taskID = sql.NullString{String: row.TaskID, Valid: true}
 	}
+	var thinkingTokens sql.NullInt64
+	if row.ThinkingTokens != nil {
+		thinkingTokens = sql.NullInt64{Int64: int64(*row.ThinkingTokens), Valid: true}
+	}
 
 	_, err := r.db.ExecContext(ctx, store.Rebind(r.driver, `
 		INSERT INTO llm_usage
-			(created_at, principal, model, input_tokens, output_tokens, estimated_cost_nano, currency, session_id, task_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			(created_at, principal, model, input_tokens, output_tokens, thinking_tokens, estimated_cost_nano, currency, session_id, task_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 		row.Timestamp.UTC().Format(TimestampLayout),
 		principal,
 		row.Model,
 		row.InputTokens,
 		row.OutputTokens,
+		thinkingTokens,
 		row.EstimatedCostNano,
 		row.Currency,
 		sessionID,

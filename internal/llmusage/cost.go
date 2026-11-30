@@ -19,6 +19,14 @@ import (
 // pricing page. For Stream G's launch providers (Claude, Gemini) this is
 // always "USD"; self-hosted / non-USD source currencies are out of scope
 // for G2 (the recorder rejects FX conversion from any non-USD source).
+//
+// OutputPerToken prices every output token, thinking included, for every
+// provider. llm.TokenUsage.OutputTokens already carries a model's thinking
+// (reasoning) tokens, and every provider in the table bills them at its
+// output price, so a row has no thinking price and the recorder never prices
+// the thinking count on its own. A vendor pricing thinking differently from
+// output is the trigger to add a field here; until one does, adding it would
+// only invite a second price for tokens output already covers.
 type PerTokenPrice struct {
 	InputPerToken  float64
 	OutputPerToken float64

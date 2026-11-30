@@ -1,9 +1,11 @@
 package gemini
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -503,8 +505,11 @@ func TestConvertResponse_WithText(t *testing.T) {
 	if result.Usage.OutputTokens != 5 {
 		t.Errorf("OutputTokens = %d, want 5", result.Usage.OutputTokens)
 	}
-	if result.Usage.TotalTokens != 15 {
-		t.Errorf("TotalTokens = %d, want 15", result.Usage.TotalTokens)
+	if got := result.Usage.Total(); got != 15 {
+		t.Errorf("Total() = %d, want 15", got)
+	}
+	if result.Usage.ProviderTotalTokens == nil || *result.Usage.ProviderTotalTokens != 15 {
+		t.Errorf("ProviderTotalTokens = %v, want the stated 15", result.Usage.ProviderTotalTokens)
 	}
 }
 
@@ -1251,5 +1256,139 @@ func TestConvertResponse_StatedModel(t *testing.T) {
 	unstated := client.convertResponse(&genai.GenerateContentResponse{})
 	if unstated.StatedModel != "" {
 		t.Errorf("StatedModel = %q, want empty for a response naming no model version", unstated.StatedModel)
+	}
+}
+
+// usageClient is a Client whose convertResponse can be called without a
+// request: the usage mapping reads nothing from the genai client.
+func usageClient(t *testing.T) *Client {
+	t.Helper()
+	t.Setenv("GEMINI_API_KEY", "test-gemini-api-key-1234567890")
+	client, err := NewClient(context.Background(), "")
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	t.Cleanup(func() { client.Close() })
+	return client
+}
+
+// Gemini reports thinking apart from the answer and bills both at the output
+// price. Output is their sum, and the thinking count is the "of which" figure
+// inside it. Tool-use prompt tokens are input, beside the prompt count.
+func TestConvertResponse_ThinkingCountedInOutput(t *testing.T) {
+	client := usageClient(t)
+
+	result := client.convertResponse(&genai.GenerateContentResponse{
+		UsageMetadata: &genai.GenerateContentResponseUsageMetadata{
+			PromptTokenCount:        1000,
+			ToolUsePromptTokenCount: 40,
+			CandidatesTokenCount:    50,
+			ThoughtsTokenCount:      700,
+			TotalTokenCount:         1790,
+		},
+	})
+
+	u := result.Usage
+	if u.InputTokens != 1040 {
+		t.Errorf("InputTokens = %d, want 1040 (prompt 1000 + tool-use prompt 40)", u.InputTokens)
+	}
+	if u.OutputTokens != 750 {
+		t.Errorf("OutputTokens = %d, want 750 (candidates 50 + thoughts 700)", u.OutputTokens)
+	}
+	if u.ThinkingTokens == nil || *u.ThinkingTokens != 700 {
+		t.Errorf("ThinkingTokens = %v, want 700", u.ThinkingTokens)
+	}
+	if got := u.Total(); got != 1790 {
+		t.Errorf("Total() = %d, want 1790 (input plus output)", got)
+	}
+	if stated, disagrees := u.ProviderTotalDisagreement(); disagrees || stated != 1790 {
+		t.Errorf("ProviderTotalDisagreement() = (%d, %v), want (1790, false)", stated, disagrees)
+	}
+}
+
+// A response with no thoughts count is a model that did not think: a reported
+// zero, on the convention the cache-read count uses. A response with no usage
+// metadata at all carries no thinking count, and the count is nil.
+func TestConvertResponse_ThinkingAbsent(t *testing.T) {
+	client := usageClient(t)
+
+	noThoughts := client.convertResponse(&genai.GenerateContentResponse{
+		UsageMetadata: &genai.GenerateContentResponseUsageMetadata{
+			PromptTokenCount:     10,
+			CandidatesTokenCount: 5,
+			TotalTokenCount:      15,
+		},
+	}).Usage
+	if noThoughts.OutputTokens != 5 {
+		t.Errorf("OutputTokens = %d, want 5", noThoughts.OutputTokens)
+	}
+	if noThoughts.ThinkingTokens == nil || *noThoughts.ThinkingTokens != 0 {
+		t.Errorf("ThinkingTokens = %v, want a reported 0", noThoughts.ThinkingTokens)
+	}
+
+	noUsage := client.convertResponse(&genai.GenerateContentResponse{}).Usage
+	if noUsage.ThinkingTokens != nil {
+		t.Errorf("ThinkingTokens = %d, want nil when the response carries no usage", *noUsage.ThinkingTokens)
+	}
+	if noUsage.ProviderTotalTokens != nil {
+		t.Errorf("ProviderTotalTokens = %d, want nil when the response carries no usage", *noUsage.ProviderTotalTokens)
+	}
+}
+
+// convertedAdapter answers every Chat with one converted Gemini response, so a
+// test can put the adapter's usage mapping behind the instrumentation that
+// logs a disagreeing provider total.
+type convertedAdapter struct{ resp *llm.ChatResponse }
+
+func (a convertedAdapter) Chat(context.Context, llm.ChatRequest) (*llm.ChatResponse, error) {
+	return a.resp, nil
+}
+
+// When the provider's stated total disagrees with input plus output, input
+// plus output wins: the stated total moves no count Joe meters from. The
+// disagreement is logged, with the gap, and not absorbed.
+func TestConvertResponse_ProviderTotalDisagreement_LoggedNotAbsorbed(t *testing.T) {
+	client := usageClient(t)
+
+	// 1000 + 50 + 700 = 1750 counted; the provider states 1800.
+	result := client.convertResponse(&genai.GenerateContentResponse{
+		Candidates: []*genai.Candidate{{Content: &genai.Content{Parts: []*genai.Part{{Text: "ok"}}, Role: genai.RoleModel}}},
+		UsageMetadata: &genai.GenerateContentResponseUsageMetadata{
+			PromptTokenCount:     1000,
+			CandidatesTokenCount: 50,
+			ThoughtsTokenCount:   700,
+			TotalTokenCount:      1800,
+		},
+	})
+
+	u := result.Usage
+	if u.InputTokens != 1000 || u.OutputTokens != 750 {
+		t.Errorf("input/output = %d/%d, want 1000/750: the stated total must move neither", u.InputTokens, u.OutputTokens)
+	}
+	if got := u.Total(); got != 1750 {
+		t.Errorf("Total() = %d, want 1750 (input plus output wins over the stated 1800)", got)
+	}
+	if stated, disagrees := u.ProviderTotalDisagreement(); !disagrees || stated != 1800 {
+		t.Errorf("ProviderTotalDisagreement() = (%d, %v), want (1800, true)", stated, disagrees)
+	}
+
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	instrumented := llm.NewInstrumentedAdapter(convertedAdapter{resp: result}, logger, "gemini", "test-model")
+	resp, err := instrumented.Chat(context.Background(), llm.ChatRequest{})
+	if err != nil {
+		t.Fatalf("Chat: %v", err)
+	}
+	if got := resp.Usage.Total(); got != 1750 {
+		t.Errorf("Total() behind the instrumentation = %d, want 1750", got)
+	}
+	out := logs.String()
+	for _, want := range []string{"llm_provider_total_disagreement", "provider_total_tokens=1800", "joe_total_tokens=1750", "uncounted_tokens=50"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log does not carry %q: %s", want, out)
+		}
+	}
+	if stats := instrumented.GetStats(); stats.TotalTokens != 1750 {
+		t.Errorf("instrumented total = %d, want 1750", stats.TotalTokens)
 	}
 }

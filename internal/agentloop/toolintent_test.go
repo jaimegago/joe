@@ -218,8 +218,8 @@ func TestProbe_EmptyContentStillProbed(t *testing.T) {
 // understates every turn.
 func TestProbe_TokenUsageIsBilled(t *testing.T) {
 	m := &mockLLM{responses: []*llm.ChatResponse{
-		{Content: "an answer", Usage: llm.TokenUsage{TotalTokens: 100}},
-		{Content: "DONE", Usage: llm.TokenUsage{TotalTokens: 7}},
+		{Content: "an answer", Usage: llm.TokenUsage{InputTokens: 100}},
+		{Content: "DONE", Usage: llm.TokenUsage{InputTokens: 7}},
 	}}
 	agent, session := newIntentAgent(t, m)
 

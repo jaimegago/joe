@@ -130,6 +130,12 @@ type chatResponse struct {
 		PromptTokens     int `json:"prompt_tokens"`
 		CompletionTokens int `json:"completion_tokens"`
 		TotalTokens      int `json:"total_tokens"`
+		// CompletionTokensDetails is optional in the Chat Completions shape.
+		// A server that reasons reports how many of completion_tokens were
+		// reasoning; one that does not omits the object or the field.
+		CompletionTokensDetails *struct {
+			ReasoningTokens *int `json:"reasoning_tokens"`
+		} `json:"completion_tokens_details"`
 	} `json:"usage"`
 }
 
@@ -211,13 +217,18 @@ func (c *Client) Chat(ctx context.Context, req llm.ChatRequest) (*llm.ChatRespon
 		// The server's statement, not c.model: see llm.ChatResponse.StatedModel.
 		StatedModel: parsed.Model,
 		Usage: llm.TokenUsage{
-			InputTokens:  parsed.Usage.PromptTokens,
+			InputTokens: parsed.Usage.PromptTokens,
+			// completion_tokens already counts reasoning tokens, so nothing
+			// is added to it.
 			OutputTokens: parsed.Usage.CompletionTokens,
-			TotalTokens:  parsed.Usage.TotalTokens,
 		},
 	}
-	if result.Usage.TotalTokens == 0 {
-		result.Usage.TotalTokens = parsed.Usage.PromptTokens + parsed.Usage.CompletionTokens
+	if details := parsed.Usage.CompletionTokensDetails; details != nil {
+		result.Usage.ThinkingTokens = details.ReasoningTokens
+	}
+	// A server that omits total_tokens, or sends zero, stated no total.
+	if total := parsed.Usage.TotalTokens; total != 0 {
+		result.Usage.ProviderTotalTokens = &total
 	}
 
 	if len(parsed.Choices) > 0 {
