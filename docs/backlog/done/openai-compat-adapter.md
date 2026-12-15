@@ -1,9 +1,9 @@
 Backlog — OpenAI-compatible adapter fast-follows
-Status: in-progress
+Status: done — no fast-follow remains open: embeddings capability negotiation is moot (the `Embed` method, the embeddings path and `embedding_model` were deleted with the knowledge store, D-0113); SSE streaming is refiled as the all-adapter item [`llm-token-streaming`](../llm-token-streaming.md); the Azure-style variant is obsolete under Azure OpenAI's v1 API; strict-server hardening was done by `openai-compat-strict-servers`. Disposed of by the joe-pm thread `openai-compat-retire`, archived 2026-12-15.
 Priority: now
 
 The generic `openai-compat` adapter (`internal/llm/openaicompat/`, D-0048) ships
-non-streaming Chat + Embed against any OpenAI Chat Completions endpoint at a
+non-streaming Chat against any OpenAI Chat Completions endpoint at a
 configurable `base_url`, with an optional `OPENAI_API_KEY`.
 
 **Live-verified (2026-06-27, session `openai-compat-adapter-01`).** The adapter is
@@ -20,7 +20,39 @@ through `POST /api/v1/tasks` end to end. Because the adapter reads its key solel
 from `OPENAI_API_KEY`, driving it against Gemini means placing the Gemini key in
 `OPENAI_API_KEY`; no Gemini-specific key reading was added to this code path.
 
-The following were deliberately deferred and remain open:
+## Disposition (2026-12-15)
+
+Ruled in a design session on 2026-12-07: none of the three open fast-follows had
+a consumer in joe, so the item is not `now` and nothing of it stays open here.
+
+- **Embeddings capability negotiation — moot.** The `Embed` method, the
+  embeddings path and `embedding_model` were deleted with the knowledge store
+  (D-0113; `docs/reference/joe-architecture.md` § the LLM adapter states there
+  is deliberately no `Embed` method). The bullet below describes code that no
+  longer exists. The last residue in `internal/llm/openaicompat/` — a package
+  comment naming `/v1/embeddings` and the `asAPIError` helper kept for the
+  embeddings path — was removed by the same thread.
+- **Streaming — refiled, not an openai-compat follow-up.** The adapter
+  interface carries only a whole-response `Chat`, and neither native adapter
+  streams either, so token streaming is a change to the shared interface across
+  every adapter. Refiled at `later` as
+  [`llm-token-streaming`](../llm-token-streaming.md).
+- **Azure-style auth/url variant — obsolete.** Azure OpenAI's v1 GA API takes
+  the standard OpenAI client shape: base URL
+  `https://<resource>.openai.azure.com/openai/v1/`, the key as
+  `Authorization: Bearer`, no `api-version`, the deployment name in `model` —
+  the shape this adapter already sends. No live run against an Azure deployment
+  backs that; none exists in this workstream. The Azure route
+  `docs/reference/security-architecture-direction.md` names is API Management's
+  OpenAI-compatible AI gateway, whose residual gap (configurable request
+  headers) that doc already records.
+- **Strict-server hardening — done** by `openai-compat-strict-servers`, as
+  recorded below.
+
+## The deferred list as it stood
+
+The following were deliberately deferred and remained open until the
+disposition above:
 
 - **Streaming.** The adapter is non-streaming only: it POSTs `/v1/chat/completions`
   and reads a single JSON body. SSE token streaming (`stream: true`) is not

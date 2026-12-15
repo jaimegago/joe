@@ -1,7 +1,7 @@
 // Package openaicompat implements the llm.LLMAdapter interface against any
 // server that speaks the OpenAI Chat Completions wire protocol — OpenAI
 // itself, but also vLLM, llama.cpp, Ollama, LocalAI, text-generation-webui,
-// and similar projects that expose /v1/chat/completions and /v1/embeddings.
+// and similar projects that expose /v1/chat/completions.
 //
 // Unlike the native claude and gemini clients (each bound to a vendor SDK),
 // this adapter is deliberately a small, dependency-free HTTP client. Two
@@ -333,22 +333,4 @@ func convertProperty(prop llm.Property) map[string]any {
 		out["items"] = convertProperty(*prop.Items)
 	}
 	return out
-}
-
-// asAPIError is a tiny errors.As helper kept local so the embeddings path can
-// inspect the status code without importing errors at every call site.
-func asAPIError(err error, target **APIError) bool {
-	for err != nil {
-		if ae, ok := err.(*APIError); ok {
-			*target = ae
-			return true
-		}
-		type unwrapper interface{ Unwrap() error }
-		u, ok := err.(unwrapper)
-		if !ok {
-			return false
-		}
-		err = u.Unwrap()
-	}
-	return false
 }

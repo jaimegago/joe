@@ -3,6 +3,7 @@ package openaicompat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -221,7 +222,7 @@ func TestChat_ErrorStatus_CarriesCode(t *testing.T) {
 		t.Fatal("expected error on 401")
 	}
 	var apiErr *APIError
-	if !asAPIError(err, &apiErr) || apiErr.APICode() != http.StatusUnauthorized {
+	if !errors.As(err, &apiErr) || apiErr.APICode() != http.StatusUnauthorized {
 		t.Fatalf("expected APIError with code 401, got %T: %v", err, err)
 	}
 }

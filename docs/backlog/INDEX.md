@@ -92,6 +92,7 @@ after the move rather than by inspection.
 | [`launch-ui-polish`](launch-ui-polish.md) | Purpose-built dashboard to replace the retired fabricated-data landing page | open | next |
 | [`legacy-sessions-tables-fate`](legacy-sessions-tables-fate.md) | Backlog — Fate of the legacy `sessions` / `session_messages` tables | open | next |
 | [`llm-observed-health-surface`](llm-observed-health-surface.md) | LLM observed-health surface — last-successful-call display and failure recording | open | later |
+| [`llm-token-streaming`](llm-token-streaming.md) | LLM token streaming across the adapter interface | open | later |
 | [`llmusage-tables-cover-two-models`](llmusage-tables-cover-two-models.md) | Capability and price tables cover two models, so every other model is a 100,000-token unknown | open | later |
 | [`loop-budget-exhaustion`](loop-budget-exhaustion.md) | Backlog — Loop budget-exhaustion follow-ups (deferred from loop-budget-exhaustion / D-0096–D-0100) | open | later |
 | [`macos-signing-notarization`](macos-signing-notarization.md) | Sign and notarize released macOS binaries | open | later |
@@ -101,7 +102,6 @@ after the move rather than by inspection.
 | [`oasis-relationship`](oasis-relationship.md) | OASIS evaluation relationship and the deferred post-Phase-2 re-score | open | next |
 | [`observation-default`](observation-default.md) | Full-mode boot posture: resolve the write floor down under the full-mode-requires-auth fail-closed guarantee | open | next |
 | [`observe-resolver-seam`](observe-resolver-seam.md) | Observe-resolver seam — component resolution is reachable only through an HTTP request | open | later |
-| [`openai-compat-adapter`](openai-compat-adapter.md) | Backlog — OpenAI-compatible adapter fast-follows | in-progress | now |
 | [`postgres-backend-completion`](postgres-backend-completion.md) | Backlog — Make the PostgreSQL (pgx) backend functional | open | later |
 | [`posture-endpoint-grants-signal`](posture-endpoint-grants-signal.md) | Posture endpoint: a coarse "any write grants exist" signal (full-mode only) | deferred | later |
 | [`posture-prompt-conflation`](posture-prompt-conflation.md) | Observation-posture conflation — deferred follow-ups | open | later |
