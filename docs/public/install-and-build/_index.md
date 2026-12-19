@@ -74,7 +74,7 @@ platform is not in the release matrix.
 
 These apply to the build path only — the download path above needs none of them.
 
-- **Go 1.25 or newer** — to compile the binary.
+- **Go 1.27 or newer** — to compile the binary.
 - **Node.js and npm** — to build the web UI, which is compiled and embedded into the
   binary. `make build` runs `npm ci && npm run build` for you; without a working npm
   the build stops before it links the binary.

@@ -12,7 +12,7 @@ Open an issue before starting non-trivial work, so the approach can be discussed
 
 ## Development setup
 
-Requires Go 1.25 or later, plus Node.js 20+ and npm for the web UI. See [README.md](README.md#quick-start) for the full prerequisites and clone/build steps.
+Requires Go 1.27 or later, plus Node.js 20+ and npm for the web UI. See [README.md](README.md#quick-start) for the full prerequisites and clone/build steps.
 
 **The mandatory frontend rebuild discipline.** The web UI is served from a Go `//go:embed` captured at compile time (`make build-ui` stages the Vite output into `internal/webui/dist`, which `make build` then embeds into the binary). This means editing UI source is invisible until you rebuild and restart:
 

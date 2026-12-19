@@ -90,7 +90,7 @@ git push origin v0.1.0
 The tag push triggers the `Release` workflow
 ([.github/workflows/release.yml:9-11](.github/workflows/release.yml#L9-L11)),
 which checks out full history (`fetch-depth: 0`, needed for `git describe`
-and changelog generation), sets up Go 1.25 and Node 22, and runs
+and changelog generation), sets up Go 1.27 and Node 26, and runs
 `goreleaser/goreleaser-action@v7` with `args: release --clean`, pinned to
 goreleaser `~> v2`
 ([.github/workflows/release.yml:20-44](.github/workflows/release.yml#L20-L44)).

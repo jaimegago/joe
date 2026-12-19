@@ -19,11 +19,7 @@
 // pair (resolved, reviewed) means the incident master is historical; the rest
 // are "active".
 export type IncidentLifecycleState =
-  | 'declared'
-  | 'being_worked'
-  | 'believed_mitigated'
-  | 'resolved'
-  | 'reviewed';
+  'declared' | 'being_worked' | 'believed_mitigated' | 'resolved' | 'reviewed';
 
 // AffordanceInput is the exact, minimal signal set the prompt fixes: the viewed
 // session's type; for an incident session its lifecycle state; for a default

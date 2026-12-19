@@ -26,12 +26,7 @@ function renderForm(component: Component, onSubmit = vi.fn()) {
   const { Wrapper } = createWrapper();
   render(
     <Wrapper>
-      <PromoteComponentForm
-        open
-        onOpenChange={vi.fn()}
-        component={component}
-        onSubmit={onSubmit}
-      />
+      <PromoteComponentForm open onOpenChange={vi.fn()} component={component} onSubmit={onSubmit} />
     </Wrapper>
   );
   return { onSubmit };
@@ -98,7 +93,7 @@ describe('PromoteComponentForm — git', () => {
       locator_fields: [{ name: 'env_var', required: true }],
       constraints: [],
     });
-    renderForm({ ...gitComponent, id: 'gh-main', type: 'github' } as Component);
+    renderForm({ ...gitComponent, id: 'gh-main', type: 'github' });
 
     await screen.findByLabelText(/reference label/i);
     expect(screen.queryByRole('combobox', { name: /credential$/i })).not.toBeInTheDocument();
