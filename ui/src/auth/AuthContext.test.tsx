@@ -60,16 +60,14 @@ describe('AuthProvider', () => {
   it('treats RBAC-off as authed regardless of token, with no login prompt', async () => {
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          response(200, {
-            principal: 'local',
-            is_admin: true,
-            rbac_enabled: false,
-            oidc_enabled: false,
-          })
-        )
+      vi.fn().mockResolvedValue(
+        response(200, {
+          principal: 'local',
+          is_admin: true,
+          rbac_enabled: false,
+          oidc_enabled: false,
+        })
+      )
     );
     renderWithAuth(<Probe />);
 
@@ -81,16 +79,14 @@ describe('AuthProvider', () => {
   it('is authed when RBAC is on and /me succeeds', async () => {
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          response(200, {
-            principal: 'alice',
-            is_admin: false,
-            rbac_enabled: true,
-            oidc_enabled: false,
-          })
-        )
+      vi.fn().mockResolvedValue(
+        response(200, {
+          principal: 'alice',
+          is_admin: false,
+          rbac_enabled: true,
+          oidc_enabled: false,
+        })
+      )
     );
     renderWithAuth(<Probe />);
 
@@ -113,16 +109,14 @@ describe('AuthProvider', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          response(200, {
-            principal: 'alice',
-            is_admin: false,
-            rbac_enabled: true,
-            oidc_enabled: false,
-          })
-        )
+      vi.fn().mockResolvedValue(
+        response(200, {
+          principal: 'alice',
+          is_admin: false,
+          rbac_enabled: true,
+          oidc_enabled: false,
+        })
+      )
     );
 
     render(
@@ -256,16 +250,14 @@ describe('AuthProvider', () => {
     // after a successful re-login — this test guards that regression.
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          response(200, {
-            principal: 'alice',
-            is_admin: false,
-            rbac_enabled: true,
-            oidc_enabled: false,
-          })
-        )
+      vi.fn().mockResolvedValue(
+        response(200, {
+          principal: 'alice',
+          is_admin: false,
+          rbac_enabled: true,
+          oidc_enabled: false,
+        })
+      )
     );
     renderWithAuth(<Probe />);
 

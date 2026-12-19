@@ -1,7 +1,8 @@
 import { Eye } from 'lucide-react';
 import { useMutateStatus } from '@/hooks/useMutateStatus';
 
-const OBSERVATION_DOCS_URL = 'https://joeagent.dev/docs/concepts/observation-mode-and-the-write-floor/';
+const OBSERVATION_DOCS_URL =
+  'https://joeagent.dev/docs/concepts/observation-mode-and-the-write-floor/';
 
 // ObservationBanner is the app-shell-wide observation-mode indicator, the
 // write-floor counterpart to SafeModeBanner and IncidentBanner. It reads

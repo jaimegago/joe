@@ -34,7 +34,7 @@
 // recorder writes the row on a context derived with context.WithoutCancel
 // from the call context: cancellation is dropped, but every value
 // (principal, session, task) is preserved. This requires Go 1.21+
-// (context.WithoutCancel landed in stdlib then); the repo is on Go 1.25+
+// (context.WithoutCancel landed in stdlib then); the repo is on Go 1.27+
 // so the primitive is available.
 package llmusage
 

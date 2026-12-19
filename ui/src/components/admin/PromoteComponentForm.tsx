@@ -269,7 +269,9 @@ export function PromoteComponentForm({
                     <SelectContent>
                       {selectableKinds.map((k) => (
                         <SelectItem key={k} value={k}>
-                          {k === 'none' ? 'No credential (public repository)' : 'Credential reference'}
+                          {k === 'none'
+                            ? 'No credential (public repository)'
+                            : 'Credential reference'}
                         </SelectItem>
                       ))}
                     </SelectContent>

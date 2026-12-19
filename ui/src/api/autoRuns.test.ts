@@ -8,8 +8,6 @@ import {
   removeAutoSchedule,
 } from './autoRuns';
 
-type FetchCall = [string, RequestInit];
-
 function stubFetchOnce(body: unknown, init: { ok?: boolean; status?: number } = {}) {
   const fetchMock = vi
     .fn<(url: string, init: RequestInit) => Promise<unknown>>()
@@ -90,7 +88,7 @@ describe('auto run client fns', () => {
   it('triggerAutoRun posts a scope and nothing else', async () => {
     const fetchMock = stubFetchOnce({ ...run, state: 'running' }, { status: 202 });
     await triggerAutoRun({ components: ['repo'] });
-    const [url, init] = fetchMock.mock.calls[0] as FetchCall;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toMatch(/\/api\/v1\/auto\/runs$/);
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({ scope: { components: ['repo'] } });
@@ -99,7 +97,7 @@ describe('auto run client fns', () => {
   it('installAutoSchedule posts a scope and a cadence in minutes, no budget', async () => {
     const fetchMock = stubFetchOnce(schedule, { status: 201 });
     await installAutoSchedule({ components: ['repo'] }, 1);
-    const [, init] = fetchMock.mock.calls[0] as FetchCall;
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toEqual({
       scope: { components: ['repo'] },
       interval_minutes: 1,
@@ -109,7 +107,7 @@ describe('auto run client fns', () => {
   it('removeAutoSchedule deletes by id', async () => {
     const fetchMock = stubFetchOnce(undefined, { status: 204 });
     await removeAutoSchedule('sch 1');
-    const [url, init] = fetchMock.mock.calls[0] as FetchCall;
+    const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toContain('/api/v1/auto/schedules/sch%201');
     expect(init.method).toBe('DELETE');
   });
