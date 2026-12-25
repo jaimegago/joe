@@ -57,7 +57,7 @@ Then extract the archive to get a runnable `./joe`.
 
 ### Build from source
 
-Building is a first-class path — the right one for contributing, for running an untagged commit, or for a platform outside the release matrix. It needs Go 1.27 or later plus Node.js 20+ and npm for the web UI:
+Building is a first-class path — the right one for contributing, for running an untagged commit, or for a platform outside the release matrix. It needs Go 1.27 or later plus Node.js 22.22+ and npm for the web UI:
 
 ```bash
 git clone https://github.com/jaimegago/joe.git
