@@ -113,7 +113,7 @@ warning-level annotation, not a failure, and the two are identical: GitHub's
 runner reported that `actions/checkout@v4`, `actions/setup-go@v5`, and
 `actions/setup-node@v4` each internally target the now-deprecated Node.js 20
 and were force-upgraded to Node.js 24 by the runner. This is unrelated to the
-workflow's own `actions/setup-node` step, which requests Node 22 for the
+workflow's own `actions/setup-node` step, which requests Node 26 for the
 workflow's script steps — the warning is about those three actions' own
 internal implementation, not the workflow's requested runtime. Harmless as
 observed (both runs succeeded); revisit if a future run's annotation set

@@ -51,13 +51,13 @@ Class names are stable identifiers; other tooling references them by name.
 
 **Scope.** Any `.go` file under `cmd/`, `internal/`, or `joecored/` carrying no build tag, plus `go.mod` and `go.sum`.
 
-**Verify.** `make vet` (`Makefile:124`); `gofmt -s -l .` returning empty (`.github/workflows/tests.yml:247-253`); `make test-unit` (`Makefile:66`); golangci-lint v2.12.2 (`.github/workflows/tests.yml:255-259`).
+**Verify.** `make vet` (`Makefile:124`); `gofmt -s -l .` returning empty (`.github/workflows/tests.yml:247-253`); `make test-unit` (`Makefile:66`); golangci-lint v2.16.0 (`.github/workflows/tests.yml:255-259`).
 
 **CI.** **Gate**, all four, via the `unit-tests` and `lint` jobs. Both are pulled in by the `go` filter, which matches any `.go` file anywhere, `go.mod`, `go.sum`, `Makefile`, `.golangci.yml`, or `.github/workflows/**`.
 
 **Evidence.** The final pass/fail line of `make test-unit` and the empty output of the gofmt check, each with the command as run.
 
-**Gaps.** golangci-lint runs with only `ineffassign`, `govet`, and `unused` enabled; `errcheck` and `staticcheck` are explicitly disabled (`.golangci.yml:15-17`). A green lint does not mean unchecked errors are absent. golangci-lint is additionally a heavy-tier command for map-authoring purposes: its presence in CI is cited above, but it was not executed when this map was written — CI pins v2.12.2 through the action, so a differently-versioned local binary produces a non-comparable result and proves nothing about the gate.
+**Gaps.** golangci-lint runs with only `ineffassign`, `govet`, and `unused` enabled; `errcheck` and `staticcheck` are explicitly disabled (`.golangci.yml:15-17`). A green lint does not mean unchecked errors are absent. golangci-lint is additionally a heavy-tier command for map-authoring purposes: its presence in CI is cited above, but it was not executed when this map was written — CI pins v2.16.0 through the action, so a differently-versioned local binary produces a non-comparable result and proves nothing about the gate.
 
 ### `go-tagged-tests`
 
