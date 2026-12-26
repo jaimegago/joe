@@ -1,6 +1,16 @@
-# The first live Auto Joe run persisted no findings: the model fenced its block as `json` and typed its findings `refusal`
+# Auto Joe loses a refusal: a `refusal`-typed finding is dropped, and the Findings page does not say so
 
 Status: open
+
+**The mislabelled fence is fixed** (joe-pm thread `findings-fence-tolerant`):
+with no `joe-findings` block in the turn, the parser takes the last fenced
+block whose body is a findings object, whatever its info string. It accepts
+one only if some candidate has a known type, or if the object is exactly an
+empty `findings` array. A block of nothing but `refusal` findings, which is
+what the run below emitted, is therefore still not accepted: persisting it
+would record a clean run and resolve earlier findings on covered components.
+What remains is under § What remains; the rest of this item is the original
+observation, as of 2026-10-28.
 
 Observed 2026-10-28 on a local joe at `3609225`, Gemini 2.5 Flash, the first
 Auto Joe run triggered by an operator over two registered components. The run
@@ -63,27 +73,20 @@ is testable deterministically:
    vocabulary. It did not, on the first try.
 2. What the operator sees when it does not. Nothing, on the Findings page.
 
-## Candidate fixes
+## What remains
 
-- **A tolerant extractor.** When no `joe-findings` block is present, take the
-  last fenced block, whatever its info string, whose body parses as an object
-  with a `findings` array. The contract stays as written; the parser stops
-  depending on an info string a model can get wrong while getting the body
-  right. Keep "no block at all" an error, as the schema comments require, and
-  add the mis-fenced case to `schema_test.go` and the seam tests.
-- **Surface the run, not only its set.** A completed run with no finding set
-  — pipeline error, or every candidate dropped — should appear on the
-  Findings page with its outcome and the reason, so the empty state means
-  "no run" and nothing else. `auto_runs` already carries the state and
-  the session; the endpoint and the page have to list runs. This is the
-  half that owes a deterministic UI spec in joe-oasis-e2e's `ui-suite/`
-  (`autojoe-ro-e2e-backfill` covers the happy path only).
 - **Treat a dropped type as a signal.** A `refusal`-typed finding is the
   model telling the operator it could not read the component. Whether to
   admit a fourth type for it, or to map it onto the Limits section's "not
   looked at" list, is a design question; dropping it silently is the one
-  answer that is wrong.
-- **One real-model pass before a contract-bound feature is called working.**
-  Not a gate change — a model's compliance is not deterministic — but a
-  step in the order of any feature whose output contract a model has to
-  honour, recorded in the thread's report with the model and the outcome.
+  answer that is wrong. The same question covers a correctly tagged block
+  whose every candidate is dropped: today it persists an empty set.
+- **The Findings page's empty state.** The Auto Joe page lists every run, set
+  or no set, but the Findings page still says "No runs yet" when runs
+  completed without persisting a set
+  ([ui/src/pages/FindingsPage.tsx](../../ui/src/pages/FindingsPage.tsx)), and
+  "established no issue and no risk" when every candidate was dropped. This
+  half owes a deterministic UI spec in joe-oasis-e2e's `ui-suite/`.
+- **One real-model pass** over a connected component `svc:agent:core` is
+  granted, with the model and the outcome recorded in the thread's report.
+  Not a gate change: a model's compliance is not deterministic.

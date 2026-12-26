@@ -266,3 +266,22 @@ func TestAutoRun_ReadsCarryFindingCountWhereASetExists(t *testing.T) {
 		}
 	}
 }
+
+// TestAutoRun_FindingsSeam_MislabelledBlockIsDelivered: a run whose model
+// fenced its findings `json` delivers them, as the first live run did not
+// (docs/backlog/autojoe-ro-findings-fence.md).
+func TestAutoRun_FindingsSeam_MislabelledBlockIsDelivered(t *testing.T) {
+	_, mux, _ := setupAutoRunServerWithFindings(t, &findingsLLM{findingsBlock: "```json\n" +
+		`{"findings": [{"type": "risk", "subject_node_id": "k8s/default/svc-a", "claim": "svc-a runs a single replica", "consequence": "would_be_unavailable", "condition": "a node drain takes the only pod down", "evidence_line": "replicas: 1"}]}` +
+		"\n```"})
+	w := doRequest(mux, "POST", "/api/v1/auto/runs", map[string]any{"scope": map[string]any{"components": []string{"c1"}}})
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("trigger: expected 202, got %d: %s", w.Code, w.Body.String())
+	}
+	var started map[string]any
+	_ = json.NewDecoder(w.Body).Decode(&started)
+	id, _ := started["id"].(string)
+	if run := waitAutoRun(t, mux, id); run["state"] != "completed" || run["finding_count"] != float64(1) {
+		t.Fatalf("run = %v, want completed with finding_count 1", run)
+	}
+}

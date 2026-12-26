@@ -52,6 +52,46 @@ func TestSplitFindingsBlock_IgnoresOtherFencesAndUnclosed(t *testing.T) {
 	}
 }
 
+func TestSplitFindingsBlock_MislabelledBlock(t *testing.T) {
+	const (
+		one   = `{"findings": [{"type": "issue", "subject_node_id": "svc-a", "claim": "down", "consequence": "unavailable", "evidence_line": "x"}]}`
+		two   = `{"findings": [{"type": "risk", "subject_node_id": "svc-b", "claim": "single replica"}]}`
+		empty = `{"findings": []}`
+	)
+	fence := func(info, body string) string { return "```" + info + "\n" + body + "\n```" }
+	for _, tc := range []struct {
+		name, content, want string // want "" means no block
+	}{
+		{"json", "Prose.\n\n" + fence("json", one) + "\nbye", one},
+		{"no info string", "Prose.\n\n" + fence("", one), one},
+		{"tag in the wrong case", fence("Joe-Findings", one), one},
+		{"after an unrelated block", fence("yaml", "kind: Pod") + "\n" + fence("json", one), one},
+		{"last mislabelled block wins", fence("json", one) + "\n" + fence("json", two), two},
+		{"tagged block wins over a later mislabelled one", fence(FindingsFence, one) + "\n" + fence("json", two), one},
+		{"empty findings", fence("json", empty), empty},
+		{"empty findings of another tool", fence("json", `{"scanner": "x", "findings": []}`), ""},
+		{"findings of another tool", fence("json", `{"findings": [{"type": "CVE", "id": "1"}]}`), ""},
+		{"only unknown types", fence("json", `{"findings": [{"type": "refusal", "claim": "denied"}]}`), ""},
+		{"json without findings", fence("json", `{"items": []}`), ""},
+		{"not json", fence("json", "findings: none"), ""},
+		{"unclosed", "```json\n" + one, ""},
+		{"tagged block cut off after a mislabelled one", fence("json", one) + "\n```" + FindingsFence + "\n{", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			block, rest, found := SplitFindingsBlock(tc.content)
+			if found != (tc.want != "") || block != tc.want {
+				t.Fatalf("found=%v block=%q, want %q", found, block, tc.want)
+			}
+			if !found && rest != tc.content {
+				t.Errorf("content altered with no block found: %q", rest)
+			}
+			if found && strings.Contains(rest, tc.want) {
+				t.Errorf("rest still carries the block: %q", rest)
+			}
+		})
+	}
+}
+
 func TestParseCandidates(t *testing.T) {
 	block, _, _ := SplitFindingsBlock(sampleBlock)
 	cands, err := ParseCandidates(block)
