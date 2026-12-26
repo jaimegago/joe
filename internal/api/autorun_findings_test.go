@@ -210,6 +210,24 @@ func TestRunFindingsPipeline_LabelsAgainstThePreviousRunOnTheScope(t *testing.T)
 	}
 }
 
+// TestRunFindingsPipeline_MislabelledBlockIsPersisted: a block fenced `json`
+// instead of joe-findings delivers the same findings.
+func TestRunFindingsPipeline_MislabelledBlockIsPersisted(t *testing.T) {
+	f := newPipelineFixture(t)
+	run := f.run(autorun.StateCompleted)
+	answer := strings.Replace(answerWithBlock, "```joe-findings", "```json", 1)
+	section, err := f.pipeline.Findings(f.ctx(), run, answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(section, "[new] issue** `pg/primary`") || strings.Contains(section, "```json") {
+		t.Errorf("section:\n%s", section)
+	}
+	if got, _ := f.repo.ListByRun(context.Background(), run.ID); len(got) != 3 {
+		t.Errorf("persisted %d findings, want 3", len(got))
+	}
+}
+
 func TestRunFindingsPipeline_NoBlockIsAnErrorAndPersistsNothing(t *testing.T) {
 	f := newPipelineFixture(t)
 	run := f.run(autorun.StateCompleted)

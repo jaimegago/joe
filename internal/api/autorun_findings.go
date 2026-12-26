@@ -33,7 +33,8 @@ type runFindingsPipeline struct {
 }
 
 // ErrNoFindingsBlock is returned when a completed run's final prose carries
-// no joe-findings block. It is an error rather than an empty set on purpose:
+// no findings block, tagged joe-findings or mislabelled
+// (runfindings.SplitFindingsBlock). It is an error rather than an empty set on purpose:
 // persisting zero findings would label every previous finding on the scope
 // resolved, and a model that did not answer the contract has not resolved
 // anything. The run service renders the prose unverified and records the

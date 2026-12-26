@@ -26,6 +26,10 @@ import (
 // The block is looked for anywhere in the turn and the LAST one wins, for the
 // reason SplitTurnKind gives: models append trailing prose after a block they
 // were told to end with.
+//
+// The tag is what the model is asked for, not what the parser depends on: a
+// model can get the body right and the info string wrong, so a turn with no
+// tagged block is searched for a mislabelled one (untaggedFindingsBlock).
 
 // FindingsFence is the info string on the fenced block the model emits.
 const FindingsFence = "joe-findings"
@@ -88,10 +92,13 @@ const OutputContract = "FINDINGS OUTPUT: end your final turn with exactly one fe
 // SplitFindingsBlock separates the fenced findings block from the prose it was
 // emitted alongside. It returns the block's body, the content with the block
 // removed, and whether a block was found. The last block tagged FindingsFence
-// wins; a block tagged anything else is left in the prose.
+// wins. Only when no line opens one is a mislabelled block accepted in its
+// place, on the terms untaggedFindingsBlock states; any other block is left in
+// the prose.
 func SplitFindingsBlock(content string) (block, rest string, found bool) {
 	lines := strings.Split(content, "\n")
 	start, end := -1, -1
+	unclosed := false
 	for i := 0; i < len(lines); i++ {
 		t := strings.TrimSpace(lines[i])
 		if !strings.HasPrefix(t, "```") {
@@ -112,18 +119,18 @@ func SplitFindingsBlock(content string) (block, rest string, found bool) {
 			continue
 		}
 		s := i
-		e := -1
-		for j := i + 1; j < len(lines); j++ {
-			if strings.TrimSpace(lines[j]) == "```" {
-				e = j
-				break
-			}
-		}
+		e := fenceClose(lines, i)
 		if e < 0 {
+			unclosed = true
 			break
 		}
 		start, end = s, e
 		i = e
+	}
+	// A tagged block cut off before its close is a truncated answer: an
+	// earlier block must not be read as the answer in its place.
+	if start < 0 && !unclosed {
+		start, end = untaggedFindingsBlock(lines)
 	}
 	if start < 0 {
 		return "", content, false
@@ -131,6 +138,65 @@ func SplitFindingsBlock(content string) (block, rest string, found bool) {
 	block = strings.Join(lines[start+1:end], "\n")
 	rest = strings.Join(append(append([]string{}, lines[:start]...), lines[end+1:]...), "\n")
 	return block, strings.TrimSpace(rest), true
+}
+
+// untaggedFindingsBlock returns the fence lines of the last fenced block that
+// is a findings block in everything but its info string, or -1, -1.
+//
+// The body has to earn it, because a persisted set resolves previous findings
+// on covered components: accepting some other tool's JSON quoted in the prose
+// would close findings nobody re-checked. So the body must parse as the
+// findings object, and either carry at least one candidate of a known type, or
+// be exactly an object whose one key is an empty "findings" array.
+func untaggedFindingsBlock(lines []string) (start, end int) {
+	start, end = -1, -1
+	for i := 0; i < len(lines); i++ {
+		t := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(t, "```") {
+			continue
+		}
+		e := fenceClose(lines, i)
+		if e < 0 {
+			break
+		}
+		if isFindingsBody(strings.Join(lines[i+1:e], "\n")) {
+			start, end = i, e
+			i = e
+			continue
+		}
+		// A bare fence may be a stray close rather than an opener, so only a
+		// block with an info string is skipped whole.
+		if t != "```" {
+			i = e
+		}
+	}
+	return start, end
+}
+
+// fenceClose returns the line closing the fence opened at open, or -1.
+func fenceClose(lines []string, open int) int {
+	for j := open + 1; j < len(lines); j++ {
+		if strings.TrimSpace(lines[j]) == "```" {
+			return j
+		}
+	}
+	return -1
+}
+
+// isFindingsBody reports whether an untagged block's body is a findings
+// object, on the terms untaggedFindingsBlock states.
+func isFindingsBody(body string) bool {
+	cands, err := ParseCandidates(body)
+	if err != nil {
+		return false
+	}
+	for _, c := range cands {
+		if _, ok := ParseType(c.Type); ok {
+			return true
+		}
+	}
+	var keys map[string]json.RawMessage
+	return len(cands) == 0 && json.Unmarshal([]byte(body), &keys) == nil && len(keys) == 1
 }
 
 // ParseCandidates decodes the fenced block's body. An unparseable block is an
